@@ -1,0 +1,58 @@
+import { dayOf, addDays, type Attempt, type State } from './store.ts';
+
+export interface ProblemRef {
+  id: string;
+  level: number;
+}
+export type ProblemStatus = 'new' | 'clean' | 'solved' | 'failed';
+
+/** Итог по задаче в практике: последний подход решает. */
+export function statusOf(s: State, id: string): ProblemStatus {
+  const last = s.attempts.findLast((a) => a.p === id);
+  if (!last) return 'new';
+  return last.clean ? 'clean' : last.solved ? 'solved' : 'failed';
+}
+
+const WEIGHT: Record<ProblemStatus, number> = { new: 0, failed: 0, solved: 0.5, clean: 1 };
+
+/** Освоение темы в %: 10% за конспект и приёмы, 90% за задачи. Исправил ошибку на повторении: задача снова чистая. */
+export function mastery(s: State, slug: string, problems: ProblemRef[]): number {
+  if (!problems.length) return 0;
+  const read = s.read[slug];
+  const r = ((read?.notes ? 1 : 0) + (read?.tricks ? 1 : 0)) / 2;
+  const p = problems.reduce((sum, x) => sum + WEIGHT[statusOf(s, x.id)], 0) / problems.length;
+  return Math.round(10 * r + 90 * p);
+}
+
+export const RANGES = [
+  { key: '1–10', from: 1, to: 10 },
+  { key: '11–20', from: 11, to: 20 },
+  { key: '21–25', from: 21, to: 25 },
+] as const;
+
+export function accuracy(attempts: Attempt[]) {
+  return RANGES.map((r) => {
+    const xs = attempts.filter((a) => a.level >= r.from && a.level <= r.to);
+    const ok = xs.filter((a) => a.clean).length;
+    return { key: r.key, total: xs.length, ok, pct: xs.length ? Math.round((100 * ok) / xs.length) : null };
+  });
+}
+
+/** Дней подряд. Сегодня ещё не занимался: серия держится со вчера. */
+export function streak(attempts: Attempt[], today: string): { days: number; todayDone: boolean } {
+  const set = new Set(attempts.map((a) => dayOf(a.t)));
+  const todayDone = set.has(today);
+  let d = todayDone ? today : addDays(today, -1);
+  let days = 0;
+  while (set.has(d)) {
+    days++;
+    d = addDays(d, -1);
+  }
+  return { days, todayDone };
+}
+
+export const dueReviews = (s: State, today: string): string[] =>
+  Object.entries(s.reviews)
+    .filter(([, r]) => !r.done && r.due <= today)
+    .sort((a, b) => a[1].due.localeCompare(b[1].due))
+    .map(([id]) => id);

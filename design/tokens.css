@@ -1,0 +1,205 @@
+/* AMC Grind: токены.
+   Шрифты (npm): @fontsource-variable/stix-two-text, @fontsource-variable/golos-text
+   Тема: <html data-theme="light|dark">; без атрибута берётся системная.
+   Компоненты используют только эти имена, без hex-значений. */
+
+:root {
+  color-scheme: light;
+
+  /* Поверхности: стол (bg), лист (surface), подложка внутри листа (surface-2) */
+  --bg: #edf1f3;
+  --surface: #fbfcfd;
+  --surface-2: #e9eff2;
+  --ink: #1f262b;
+  --ink-2: #4e5b64;
+  --line: #ccd6db;        /* разделители, не несёт смысла в одиночку */
+  --control: #74838d;     /* границы кружков и полей, не ниже 3:1 */
+  --mark: #1f262b;        /* грифель: закрашенный кружок выбранного ответа */
+  --on-mark: #fbfcfd;
+
+  --accent: #0e5c7a;
+  --accent-hover: #0a4961;
+  --on-accent: #ffffff;
+  --accent-soft: #d9e9f0;
+
+  --ok: #1b6540;
+  --on-ok: #ffffff;
+  --ok-soft: #ddefe4;
+  --bad: #a82a22;
+  --on-bad: #ffffff;
+  --bad-soft: #f8e3e0;
+  --warn: #7a4f00;
+  --warn-soft: #f6ebcf;
+
+  /* Блоки программы. Цвет всегда вместе со знаком (.block-sign) */
+  --block-cp: #8a3a60;
+  --block-nt: #3a569a;
+  --block-alg: #1f6a66;
+  --block-geo: #75560f;
+
+  /* Чертежи */
+  --fig-line: #1f262b;
+  --fig-fill: #dfeaf0;
+  --fig-accent: #0e5c7a;
+  --fig-label: #1f262b;
+  --fig-aux: #66757f;     /* пунктир, вспомогательные линии */
+
+  --scrim: rgb(20 30 36 / .5);
+  --shadow-float: 0 12px 32px rgb(20 40 52 / .2);
+
+  /* Шрифты: экзамен и тетрадь набраны serif, интерфейс sans */
+  --font-text: "STIX Two Text Variable", "STIX Two Text", "Times New Roman", serif;
+  --font-ui: "Golos Text Variable", "Golos Text", system-ui, sans-serif;
+
+  /* Кегли */
+  --fs-xs: .8125rem;      /* 13: подписи, минимум */
+  --fs-sm: .9375rem;      /* 15 */
+  --fs-md: 1rem;          /* 16: интерфейс */
+  --fs-read: 1.1875rem;   /* 19: условие, конспект */
+  --fs-lg: 1.375rem;      /* 22 */
+  --fs-xl: 1.75rem;       /* 28 */
+  --fs-2xl: 2.25rem;      /* 36 */
+  --fs-score: 4rem;       /* балл на экране результата */
+  --lh-tight: 1.2;
+  --lh-ui: 1.45;
+  --lh-read: 1.6;         /* запас для дробей внутри строки */
+  --math-in-text: 1.06em; /* KaTeX рядом со STIX */
+  --math-in-ui: 1.14em;   /* KaTeX рядом с Golos */
+
+  /* Отступы, шаг 4 */
+  --s-1: .25rem;
+  --s-2: .5rem;
+  --s-3: .75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+  --s-8: 4rem;
+
+  /* Радиусы: лист почти прямой, кнопка мягче, кружок ответа круглый */
+  --r-sheet: 4px;
+  --r-control: 8px;
+  --r-bubble: 999px;
+
+  --bw: 1px;
+  --bw-strong: 2px;
+
+  /* Размеры */
+  --tap: 44px;
+  --bubble: 36px;
+  --w-read: 44rem;        /* колонка задачи и конспекта */
+  --w-page: 76rem;
+  --w-nav: 13.5rem;
+  --h-nav: 60px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+
+  /* Движение: только ответ на действие */
+  --t-fast: 120ms;
+  --t-med: 220ms;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+
+  --z-dock: 10;
+  --z-head: 20;
+  --z-nav: 30;
+  --z-dialog: 40;         /* <dialog> и так в top layer; для запасных случаев */
+  --z-toast: 50;
+
+  /* Значки состояний внутри кружка */
+  --i-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6.5 4.8 9 10 3'/%3E%3C/svg%3E");
+  --i-cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M2.5 2.5l7 7m0-7l-7 7'/%3E%3C/svg%3E");
+  --i-dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M2.5 6h7'/%3E%3C/svg%3E");
+}
+
+/* Тёмная тема описана дважды: явный выбор и системная настройка. Менять обе. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #161c20;
+  --surface: #1e262b;
+  --surface-2: #283238;
+  --ink: #dde4e8;
+  --ink-2: #a5b2ba;
+  --line: #37434b;
+  --control: #74848e;
+  --mark: #dde4e8;
+  --on-mark: #1e262b;
+  --accent: #84c3dc;
+  --accent-hover: #a0d3e7;
+  --on-accent: #0b2530;
+  --accent-soft: #213d4a;
+  --ok: #83cba0;
+  --on-ok: #0d2417;
+  --ok-soft: #203a2d;
+  --bad: #f2a097;
+  --on-bad: #330d09;
+  --bad-soft: #472a28;
+  --warn: #e0b765;
+  --warn-soft: #3f341c;
+  --block-cp: #e0a0bf;
+  --block-nt: #a4b8ec;
+  --block-alg: #86ccc5;
+  --block-geo: #d9bc72;
+  --fig-line: #dde4e8;
+  --fig-fill: #2a3c46;
+  --fig-accent: #84c3dc;
+  --fig-label: #dde4e8;
+  --fig-aux: #8d9ca5;
+  --scrim: rgb(5 9 12 / .65);
+  --shadow-float: 0 12px 32px rgb(0 0 0 / .45);
+  --i-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23111a1f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6.5 4.8 9 10 3'/%3E%3C/svg%3E");
+  --i-cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23111a1f' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M2.5 2.5l7 7m0-7l-7 7'/%3E%3C/svg%3E");
+  --i-dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23111a1f' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M2.5 6h7'/%3E%3C/svg%3E");
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: #161c20;
+    --surface: #1e262b;
+    --surface-2: #283238;
+    --ink: #dde4e8;
+    --ink-2: #a5b2ba;
+    --line: #37434b;
+    --control: #74848e;
+    --mark: #dde4e8;
+    --on-mark: #1e262b;
+    --accent: #84c3dc;
+    --accent-hover: #a0d3e7;
+    --on-accent: #0b2530;
+    --accent-soft: #213d4a;
+    --ok: #83cba0;
+    --on-ok: #0d2417;
+    --ok-soft: #203a2d;
+    --bad: #f2a097;
+    --on-bad: #330d09;
+    --bad-soft: #472a28;
+    --warn: #e0b765;
+    --warn-soft: #3f341c;
+    --block-cp: #e0a0bf;
+    --block-nt: #a4b8ec;
+    --block-alg: #86ccc5;
+    --block-geo: #d9bc72;
+    --fig-line: #dde4e8;
+    --fig-fill: #2a3c46;
+    --fig-accent: #84c3dc;
+    --fig-label: #dde4e8;
+    --fig-aux: #8d9ca5;
+    --scrim: rgb(5 9 12 / .65);
+    --shadow-float: 0 12px 32px rgb(0 0 0 / .45);
+    --i-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23111a1f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6.5 4.8 9 10 3'/%3E%3C/svg%3E");
+    --i-cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23111a1f' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M2.5 2.5l7 7m0-7l-7 7'/%3E%3C/svg%3E");
+    --i-dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23111a1f' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M2.5 6h7'/%3E%3C/svg%3E");
+  }
+}
+
+@media (max-width: 599px) {
+  :root {
+    --fs-read: 1.125rem;  /* 18 */
+    --fs-xl: 1.5rem;
+    --fs-2xl: 1.875rem;
+    --fs-score: 3.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --t-fast: 1ms; --t-med: 1ms; }
+}

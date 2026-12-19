@@ -1,0 +1,36 @@
+export type Letter = 'A' | 'B' | 'C' | 'D' | 'E';
+export const LETTERS: Letter[] = ['A', 'B', 'C', 'D', 'E'];
+
+export interface Option {
+  key: Letter;
+  text: string;
+  /** Для неверных вариантов: какая ошибка приводит к этому ответу. */
+  mistake?: string;
+}
+
+export interface Problem {
+  id: string;
+  /** Условный номер задачи на экзамене, 1..25. */
+  level: number;
+  /** Условие на английском (markdown + TeX). */
+  statement: string;
+  figure?: string;
+  options: Option[];
+  answer: Letter;
+  hint: string;
+  solution: string;
+}
+
+export interface Trick {
+  title: string;
+  /** По какому признаку в условии узнать приём. */
+  when: string;
+  body: string;
+  example: string;
+}
+
+export interface TopicContent {
+  notes: string;
+  tricks: Trick[];
+  problems: Problem[];
+}

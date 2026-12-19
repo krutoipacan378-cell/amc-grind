@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Макет: задача</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/stix-two-text@5/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/golos-text@5/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"></script>
+<script src="mockup.js"></script>
+<style>/* только для макета: переключатель состояний */
+.mock-switch { display: flex; gap: 16px; overflow-x: auto; padding: 8px 16px; font-size: 13px; background: var(--surface-2); white-space: nowrap; }
+</style>
+</head>
+<body>
+<nav class="mock-switch" aria-label="Состояния макета">
+  <span>Макет:</span><a href="?state=idle">до ответа</a><a href="?state=wrong">ошибка</a><a href="?state=solution">решение</a><a href="?state=correct">верно</a><a href="?p=geo">геометрия</a><a href="?p=geo&state=figure">чертёж</a>
+</nav>
+
+<div class="app app--focus">
+  <nav class="nav" data-nav="map" aria-label="Разделы"></nav>
+
+  <main class="main main--read">
+    <header class="topbar">
+      <a class="btn btn--quiet btn--icon" href="mockup-lesson.html" aria-label="Назад к теме"><i data-icon="back"></i></a>
+      <span class="topbar-title" id="topic"></span>
+      <span class="dots" id="dots" role="img"></span>
+    </header>
+
+    <article class="sheet sheet--flat problem" id="problem"></article>
+
+    <section class="feedback" id="feedback" aria-live="polite" hidden></section>
+
+    <div class="dock" id="dock">
+      <div class="choices" role="radiogroup" aria-label="Варианты ответа" id="choices"></div>
+      <div class="dock-actions" id="actions">
+        <button type="button" class="btn" data-strike aria-pressed="false"><i data-icon="strike"></i>Вычеркнуть</button>
+        <span class="dock-keys">A–E выбрать, Enter ответить, Shift + буква вычеркнуть</span>
+        <button type="button" class="btn btn--primary btn--grow" data-submit disabled>Ответить</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Чертёж: координаты задачи C(0,0), B(8,0), A(0,6), D(3,0), 40 px на единицу -->
+<template id="fig-geo">
+  <div class="figure">
+    <button type="button" class="figure-toggle" aria-expanded="false" aria-controls="fig1">
+      <i data-icon="figure"></i><span data-label>Открыть чертёж</span><span class="muted">сначала нарисуй свой</span>
+    </button>
+    <div class="figure-body" id="fig1" hidden>
+      <svg class="fig" viewBox="0 0 400 350" role="img" aria-label="Прямоугольный треугольник ABC с прямым углом C. AC = 6, BC = 8. Биссектриса угла A пересекает BC в точке D.">
+        <path class="fig-fill" d="M40 40 160 280 360 280z"/>
+        <path class="fig-line" d="M40 280H360L40 40z"/>
+        <path class="fig-line" style="stroke-width:1.5" d="M40 264h16v16"/>
+        <path class="fig-accent" d="M40 40 160 280"/>
+        <path class="fig-line" style="stroke-width:1.5" d="M40 84A44 44 0 0 0 59.7 79.4M57 74A38 38 0 0 0 70.4 62.8"/>
+        <circle class="fig-dot" cx="160" cy="280" r="3.5"/>
+        <text class="fig-label" x="30" y="32">A</text>
+        <text class="fig-label" x="376" y="287">B</text>
+        <text class="fig-label" x="24" y="296">C</text>
+        <text class="fig-label" x="160" y="305">D</text>
+        <text class="fig-num" x="22" y="166">6</text>
+        <path class="fig-aux" d="M40 322H188M212 322H360"/>
+        <text class="fig-num" x="200" y="328">8</text>
+      </svg>
+    </div>
+  </div>
+</template>
+
+<script>
+const PROBLEMS = {
+  prob: {
+    topic: "Вероятность", block: "cp", n: 8, level: 1, part: "#1–10",
+    text: "A bag contains $4$ red marbles and $3$ blue marbles. Three marbles are drawn at random without replacement. What is the probability that exactly two of the three marbles are red?",
+    choices: ["$\\dfrac{12}{35}$", "$\\dfrac{3}{7}$", "$\\dfrac{18}{35}$", "$\\dfrac{4}{7}$", "$\\dfrac{22}{35}$"],
+    answer: 2, trail: ["clean", "helped", "current", "", "", "", ""],
+    mistakes: {
+      0: "$\\dfrac{12}{35}$ это вероятность ровно одного красного шара. Красных нужно два.",
+      1: "$\\dfrac{3}{7}$ это вероятность достать синий шар, если тянуть один. Здесь тянут три.",
+      3: "$\\dfrac{4}{7}$ это вероятность достать красный шар, если тянуть один. Здесь тянут три.",
+      4: "Посчитано «at least two»: к $18$ наборам с двумя красными прибавились $4$ набора из трёх красных. В условии «exactly two»."
+    },
+    hint: "Всего троек $\\dbinom{7}{3}$. Отдельно посчитай, сколькими способами выбрать $2$ красных из $4$ и $1$ синий из $3$.",
+    ok: "$\\dfrac{18}{35}$: два красных и один синий, ${6 \\cdot 3 = 18}$ троек из $35$.",
+    steps: [
+      "Всего троек: $\\dbinom{7}{3} = 35$.",
+      "Два красных из четырёх и один синий из трёх: $\\dbinom{4}{2}\\cdot\\dbinom{3}{1} = 6 \\cdot 3 = 18$.",
+      "Вероятность: $\\dfrac{18}{35}$, ответ C."
+    ]
+  },
+  geo: {
+    topic: "Теорема о биссектрисе", block: "geo", n: 13, level: 2, part: "#11–20",
+    text: "In right triangle $ABC$ with right angle at $C$, $AC = 6$ and $BC = 8$. The bisector of $\\angle A$ meets $\\overline{BC}$ at $D$. What is the area of triangle $ABD$?",
+    choices: ["$9$", "$12$", "$15$", "$16$", "$18$"], answer: 2, figure: true,
+    trail: ["clean", "clean", "helped", "clean", "current", ""],
+    mistakes: {
+      0: "$9$ это площадь треугольника $ACD$, второй части. Нужна площадь $ABD$.",
+      1: "$12$ это половина всей площади. Так делит медиана, а здесь биссектриса.",
+      3: "Проверь, в каком отношении биссектриса делит $BC$.", 4: "Проверь, в каком отношении биссектриса делит $BC$."
+    },
+    hint: "Биссектриса делит сторону в отношении прилежащих сторон: $\\dfrac{BD}{DC} = \\dfrac{AB}{AC}$.",
+    ok: "$15$: $BD = 5$, высота из $A$ равна $6$.",
+    steps: [
+      "По теореме Пифагора $AB = \\sqrt{6^2 + 8^2} = 10$.",
+      "$\\dfrac{BD}{DC} = \\dfrac{10}{6} = \\dfrac{5}{3}$ и $BD + DC = 8$, поэтому $BD = 5$.",
+      "Высота из $A$ на прямую $BC$ это $AC = 6$. Площадь: $\\dfrac{1}{2}\\cdot 5 \\cdot 6 = 15$, ответ C."
+    ]
+  }
+};
+
+function initMockup() {
+  const { params, choices, choiceHTML, icon, sign, math } = AMC;
+  const key = params.get("p") === "geo" ? "geo" : "prob", p = PROBLEMS[key], state = params.get("state");
+  const $ = id => document.getElementById(id);
+
+  $("topic").innerHTML = `<span class="row" style="gap:10px;flex-wrap:nowrap">${sign(p.block, "block-sign--sm")}${p.topic}</span>`;
+  const trail = t => {
+    $("dots").dataset.block = p.block;
+    $("dots").innerHTML = t.map(s => `<span class="dot"${s ? ` data-state="${s}"` : ""}></span>`).join("");
+    $("dots").setAttribute("aria-label", `Задача ${p.trail.indexOf("current") + 1} из ${p.trail.length}`);
+  };
+  trail(p.trail);
+
+  $("problem").innerHTML = `
+    <div class="problem-head"><span class="problem-num" aria-hidden="true">${p.n}</span><span class="level" data-level="${p.level}">Уровень ${p.part} на экзамене</span></div>
+    <p class="text" lang="en">${p.text}</p>`;
+  if (p.figure) {
+    $("problem").append($("fig-geo").content.cloneNode(true));
+    const t = $("problem").querySelector(".figure-toggle");
+    t.querySelector("[data-icon]").outerHTML = icon("figure");
+    t.addEventListener("click", () => {
+      const open = t.getAttribute("aria-expanded") !== "true";
+      t.setAttribute("aria-expanded", open);
+      t.querySelector("[data-label]").textContent = open ? "Скрыть чертёж" : "Открыть чертёж";
+      t.querySelector(".muted").hidden = open;
+      $("fig1").hidden = !open;
+    });
+    if (state === "figure") t.click();
+  }
+  $("choices").innerHTML = p.choices.map((v, i) => choiceHTML("ABCDE"[i], v)).join("");
+
+  const solution = () => `<div class="panel panel--solution"><h2 class="panel-title">Решение</h2><ol class="steps text">${p.steps.map(s => `<li>${s}</li>`).join("")}</ol></div>`;
+  const show = html => { $("feedback").innerHTML = html; $("feedback").hidden = false; math($("feedback")); $("feedback").firstElementChild.scrollIntoView({ block: "nearest" }); };
+
+  const ui = choices($("dock"), (c, list) => {
+    const i = list.indexOf(c);
+    c.setAttribute("aria-checked", "false");
+    if (i === p.answer) {
+      c.dataset.state = "correct"; c.setAttribute("aria-checked", "true");
+      list.forEach(x => { x.disabled = true; });
+      const first = !$("feedback").querySelector(".panel--bad");
+      trail(p.trail.map(s => s === "current" ? (first ? "clean" : "helped") : s));
+      show(`<div class="panel panel--ok"><h2 class="panel-title">${icon("ok")}Верно</h2><p class="text">${p.ok}</p></div><button type="button" class="btn btn--quiet" data-solve>Показать решение</button>`);
+      $("actions").innerHTML = `<a class="btn btn--primary btn--grow" href="?p=${key === "geo" ? "prob" : "geo"}">Следующая задача</a>`;
+      $("actions").firstChild.focus({ preventScroll: true });
+    } else {
+      c.dataset.state = "wrong"; c.disabled = true;
+      show(`<div class="panel panel--bad"><h2 class="panel-title">${icon("bad")}Неверно</h2><p class="text">${p.mistakes[i]}</p></div>
+        <div class="panel panel--hint"><h2 class="panel-title">${icon("hint")}Подсказка</h2><p class="text">${p.hint}</p></div>
+        <button type="button" class="btn" data-solve>Показать решение</button>`);
+    }
+    $("feedback").querySelector("[data-solve]").addEventListener("click", e => { e.target.outerHTML = solution(); math($("feedback")); });
+  });
+
+  if (state === "wrong" || state === "solution") { ui.out(ui.list[0]); ui.pick(ui.list[key === "geo" ? 1 : 4]); ui.answer(); }
+  if (state === "solution") $("feedback").querySelector("[data-solve]").click();
+  if (state === "correct") { ui.pick(ui.list[p.answer]); ui.answer(); }
+}
+</script>
+</body>
+</html>

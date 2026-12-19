@@ -1,0 +1,173 @@
+import { useSyncExternalStore } from 'react';
+
+/** Одна отвеченная задача. Пишется при первом ответе, за день не больше одной на задачу. */
+export interface Attempt {
+  p: string;
+  level: number;
+  t: number;
+  /** Верно с первой попытки и без подсказки. */
+  clean: boolean;
+  /** Верный ответ в итоге найден самостоятельно (без открытого решения). */
+  solved: boolean;
+  ms: number;
+  /** Первый выбранный вариант, если он неверный: по нему сводка показывает, в чём была ошибка. */
+  wrong?: string;
+  mode: 'practice' | 'review' | 'mock' | 'speed';
+}
+
+export interface Review {
+  /** Номер интервала в INTERVALS. */
+  step: number;
+  due: string;
+  done?: boolean;
+}
+
+export interface Settings {
+  theme: 'auto' | 'light' | 'dark';
+  autoNext: boolean;
+  cutoff: number;
+}
+
+export interface State {
+  version: 1;
+  attempts: Attempt[];
+  reviews: Record<string, Review>;
+  read: Record<string, { notes?: boolean; tricks?: boolean }>;
+  /** Последняя открытая тема, для кнопки «Продолжить». */
+  last?: string;
+  settings: Settings;
+}
+
+export const INTERVALS = [1, 3, 7, 21, 60];
+const KEY = 'amc-grind';
+
+export const emptyState = (): State => ({
+  version: 1,
+  attempts: [],
+  reviews: {},
+  read: {},
+  settings: { theme: 'auto', autoNext: true, cutoff: 100 },
+});
+
+const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const MODES = ['practice', 'review', 'mock', 'speed'];
+
+/** Разбирает сохранение или импортированный файл. null, если это не прогресс AMC Grind. */
+export function parseState(raw: unknown): State | null {
+  if (!isObj(raw) || raw.version !== 1 || !Array.isArray(raw.attempts) || !isObj(raw.reviews) || !isObj(raw.read)) return null;
+  const base = emptyState();
+  const s = isObj(raw.settings) ? raw.settings : {};
+  const attempts = raw.attempts.filter(
+    (a): a is Attempt =>
+      isObj(a) && typeof a.p === 'string' && typeof a.level === 'number' && typeof a.t === 'number' &&
+      typeof a.clean === 'boolean' && typeof a.solved === 'boolean' && typeof a.ms === 'number' &&
+      (a.wrong === undefined || typeof a.wrong === 'string') && MODES.includes(a.mode as string),
+  );
+  if (attempts.length !== raw.attempts.length) return null;
+  const reviews: State['reviews'] = {};
+  for (const [id, r] of Object.entries(raw.reviews)) {
+    if (!isObj(r) || typeof r.step !== 'number' || !(r.step in INTERVALS) || typeof r.due !== 'string' || !DAY.test(r.due)) return null;
+    reviews[id] = { step: r.step, due: r.due, ...(r.done === true ? { done: true } : {}) };
+  }
+  const read: State['read'] = {};
+  for (const [slug, r] of Object.entries(raw.read)) if (isObj(r)) read[slug] = { notes: r.notes === true, tricks: r.tricks === true };
+  return {
+    ...base,
+    attempts,
+    reviews,
+    read,
+    ...(typeof raw.last === 'string' ? { last: raw.last } : {}),
+    settings: {
+      theme: s.theme === 'light' || s.theme === 'dark' ? s.theme : 'auto',
+      autoNext: typeof s.autoNext === 'boolean' ? s.autoNext : base.settings.autoNext,
+      cutoff: typeof s.cutoff === 'number' && s.cutoff >= 0 && s.cutoff <= 150 ? s.cutoff : base.settings.cutoff,
+    },
+  };
+}
+
+/** Дата по местному времени: день кончается в полночь у пользователя, а не по UTC. */
+export function dayOf(t: number | Date): string {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+export function addDays(day: string, n: number): string {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  return dayOf(new Date(y, m - 1, d + n));
+}
+
+/**
+ * Записывает первый ответ на задачу и двигает интервальное повторение.
+ * Повтор той же задачи в тот же день не считается: иначе ошибку можно «закрасить» сразу после решения.
+ */
+export function applyAttempt(s: State, a: Attempt): State {
+  const today = dayOf(a.t);
+  if (s.attempts.some((x) => x.p === a.p && dayOf(x.t) === today)) return s;
+  const prev = s.reviews[a.p];
+  let reviews = s.reviews;
+  if (!a.clean) {
+    reviews = { ...reviews, [a.p]: { step: 0, due: addDays(today, INTERVALS[0]!) } };
+  } else if (prev && !prev.done && prev.due <= today) {
+    const step = prev.step + 1;
+    reviews = {
+      ...reviews,
+      [a.p]: step < INTERVALS.length ? { step, due: addDays(today, INTERVALS[step]!) } : { ...prev, done: true },
+    };
+  }
+  return { ...s, attempts: [...s.attempts, a], reviews };
+}
+
+/** Верный ответ найден после ошибки, без открытого решения. */
+export function applySolved(s: State, p: string): State {
+  const i = s.attempts.findLastIndex((a) => a.p === p);
+  if (i < 0 || s.attempts[i]!.solved) return s;
+  return { ...s, attempts: s.attempts.with(i, { ...s.attempts[i]!, solved: true }) };
+}
+
+/* ---- хранилище ---- */
+
+let saveFailed = false;
+function load(): State {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return emptyState();
+    const parsed = parseState(JSON.parse(raw));
+    if (parsed) return parsed;
+    localStorage.setItem(`${KEY}-backup`, raw);
+  } catch {
+    /* нет доступа к хранилищу или битый JSON: начинаем с пустого */
+  }
+  return emptyState();
+}
+
+let state = typeof localStorage === 'undefined' ? emptyState() : load();
+const subs = new Set<() => void>();
+const emit = () => subs.forEach((f) => f());
+
+export function update(fn: (s: State) => State) {
+  state = fn(state);
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+    saveFailed = false;
+  } catch {
+    saveFailed = true;
+  }
+  emit();
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === KEY) {
+      state = load();
+      emit();
+    }
+  });
+}
+
+const subscribe = (f: () => void) => {
+  subs.add(f);
+  return () => void subs.delete(f);
+};
+export const getState = () => state;
+export const useStore = () => useSyncExternalStore(subscribe, getState);
+export const isSaveFailed = () => saveFailed;

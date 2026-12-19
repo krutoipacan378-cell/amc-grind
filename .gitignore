@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+verify/.out/
+.playwright-mcp/
+*.log
+.claude/settings.local.json
+# тексты чужих плагинов, в публичный репозиторий не идут
+.claude/agents/

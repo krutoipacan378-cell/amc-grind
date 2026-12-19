@@ -1,0 +1,165 @@
+// Сквозная проверка в настоящем Chrome: node scripts/e2e.mjs [url] [папка для скриншотов]
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import puppeteer from 'puppeteer-core';
+import { loadContent } from './load-content.mjs';
+
+const url = process.argv[2] ?? 'http://localhost:5180/';
+const shots = process.argv[3];
+if (shots) mkdirSync(shots, { recursive: true });
+const executablePath = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const content = loadContent();
+const browser = await puppeteer.launch({ executablePath, headless: true });
+const ctx = await browser.createBrowserContext();
+const page = await ctx.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+page.on('console', (m) => ['error', 'warn'].includes(m.type()) && errors.push(m.text()));
+
+const size = (w, h = 812) => page.setViewport({ width: w, height: h, isMobile: w < 600, hasTouch: w < 600 });
+const go = async (hash) => {
+  await page.goto(`${url}#${hash}`);
+  await page.waitForSelector('main > *');
+  await page.evaluate(() => document.fonts.ready);
+  await new Promise((r) => setTimeout(r, 150));
+};
+const text = (sel = 'main') => page.$eval(sel, (e) => e.innerText);
+const shot = (name) => shots && page.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
+const choose = (k) => page.evaluate((k) => [...document.querySelectorAll('.choice')].find((c) => c.querySelector('.bubble').textContent === k).click(), k);
+const click = (label) => page.evaluate((l) => {
+  const b = [...document.querySelectorAll('main button, main a, dialog button')].find((x) => x.innerText.trim().startsWith(l));
+  if (!b) throw new Error(`нет кнопки «${l}»`);
+  b.click();
+}, label);
+const tick = () => new Promise((r) => setTimeout(r, 120));
+const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('amc-grind')));
+const noScroll = async (where) => {
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert.ok(over <= 0, `${where}: горизонтальная прокрутка ${over}px`);
+};
+
+const slug = 'cp-sum-product';
+const ps = content[slug].problems;
+await size(375);
+
+// 1. Случайное касание не засчитывается
+await go(`/topic/${slug}/practice/1`);
+await page.waitForSelector('.choice');
+await choose('A');
+await tick();
+assert.equal((await saved()).attempts.length, 0, 'касание засчиталось');
+
+// 2. Неверно: разбор ошибки и подсказка есть, решения нет
+await click('Ответить');
+await tick();
+let t = await text();
+assert.match(t, /Неверно: A/);
+assert.match(t, /Подсказка/);
+assert.doesNotMatch(t, /Решение\. Ответ/);
+await shot('wrong-375');
+await click('Показать решение');
+await tick();
+assert.doesNotMatch(await text(), /Решение\. Ответ/, 'решение открылось с одного касания');
+await click('Точно открыть');
+await tick();
+const gap = await page.evaluate(() => document.querySelector('.dock').getBoundingClientRect().top - document.querySelector('.panel--solution').getBoundingClientRect().top);
+assert.ok(gap > 250, `решение видно только на ${gap}px`);
+assert.match(await text(), /Решение\. Ответ D/);
+let st = await saved();
+assert.deepEqual([st.attempts.length, st.attempts[0].clean, st.attempts[0].solved, st.attempts[0].wrong], [1, false, false, 'A']);
+assert.equal(st.reviews[ps[0].id].step, 0);
+await click('Следующая задача');
+await tick();
+
+// 3. Верно с клавиатуры и автопереход; Shift+буква вычёркивает
+await page.keyboard.down('Shift'); await page.keyboard.press('KeyA'); await page.keyboard.up('Shift');
+await tick();
+assert.ok(await page.$('.choice[data-out]'), 'Shift+A не вычеркнул');
+await page.keyboard.press(`Key${ps[1].answer}`);
+await page.keyboard.press('Enter');
+await tick();
+assert.match(await text(), /Верно/);
+await page.waitForFunction(() => location.hash.endsWith('/3') && document.querySelector('h1').textContent.startsWith('Задача 3'), { timeout: 5000 });
+await tick();
+
+// 4. Ошибка, потом верно: «с ошибкой», повтор в тот же день не закрашивает
+const bad = ps[2].answer === 'A' ? 'B' : 'A';
+await choose(bad); await tick(); await click('Ответить'); await tick();
+await choose(ps[2].answer); await tick(); await click('Ответить'); await tick();
+st = await saved();
+assert.deepEqual([st.attempts.at(-1).clean, st.attempts.at(-1).solved], [false, true]);
+for (let i = 3; i < ps.length; i++) {
+  await go(`/topic/${slug}/practice/${i + 1}`);
+  await choose(ps[i].answer); await tick(); await click('Ответить'); await tick();
+}
+await click('Открыть сводку');
+await tick();
+t = await text();
+assert.match(t, /Решено чисто\s*5\s*из 7/);
+assert.match(t, /Слабые места/);
+await shot('summary-375');
+
+// Автопереход отменяется касанием
+await go(`/topic/${slug}/practice/2`);
+await choose(ps[1].answer); await tick(); await click('Ответить'); await tick();
+assert.match(await text(), /откроется сама/);
+await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+await new Promise((r) => setTimeout(r, 2800));
+assert.match(await page.url(), /practice\/2$/, 'автопереход не отменился');
+
+// 5. Чертёж закрыт, пока не нажата кнопка
+await go(`/topic/${slug}/practice/5`);
+assert.equal(await page.$('.figure-body'), null);
+await click('Открыть чертёж');
+await tick();
+assert.ok(await page.$('.figure-body svg'));
+
+// 6. Завтра ошибки приходят на повторение
+await page.evaluate(() => {
+  const s = JSON.parse(localStorage.getItem('amc-grind'));
+  const day = 864e5;
+  for (const a of s.attempts) a.t -= day;
+  for (const r of Object.values(s.reviews)) r.due = new Date(Date.now() - day / 2).toISOString().slice(0, 10);
+  localStorage.setItem('amc-grind', JSON.stringify(s));
+});
+await page.reload();
+await go('/mistakes/review');
+await page.waitForSelector('.choice');
+assert.match(await text(), /Повторение, 1 из 2/);
+for (let k = 0; k < 2; k++) {
+  const id = (await saved()).reviews[ps[0].id].step === 0 && !(await saved()).attempts.some((a) => a.p === ps[0].id && a.mode === 'review') ? 0 : 2;
+  await choose(ps[id].answer); await tick(); await click('Ответить'); await tick();
+  await click(k ? 'Закончить' : 'Следующая задача'); await tick();
+}
+assert.match(await text(), /Чисто решено 2 из 2/);
+assert.equal((await saved()).reviews[ps[0].id].step, 1);
+
+// 7. Все экраны: нет горизонтальной прокрутки, ошибок KaTeX и мелких кнопок
+const routes = ['/', '/map', '/train', '/mistakes', '/more', '/glossary',
+  ...Object.entries(content).flatMap(([s, c]) => [
+    ...['notes', 'tricks', 'practice', 'summary'].map((x) => `/topic/${s}/${x}`),
+    ...c.problems.map((_, i) => `/topic/${s}/practice/${i + 1}`),
+  ])];
+for (const [w, dark] of [[320, false], [375, true], [375, false], [768, false], [1440, true], [1440, false]]) {
+  await size(w, w > 700 ? 900 : 812);
+  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }]);
+  for (const r of routes) {
+    await go(r);
+    if (/practice\/\d/.test(r)) {
+      const f = await page.$('.figure-toggle');
+      if (f) await f.evaluate((b) => b.click());
+      await tick();
+    }
+    await noScroll(`${r} @${w}`);
+    assert.equal(await page.$('.katex-error'), null, `${r}: ошибка KaTeX`);
+    const cut = await page.$$eval('.formula-main, .formula-plain, .choice-value', (els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.slice(0, 40)));
+    assert.deepEqual(cut, [], `${r} @${w}: формула не помещается`);
+    const small = await page.$$eval('main button, main a.btn, .nav a', (els) => els.filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => e.textContent));
+    assert.deepEqual(small.filter((x) => x !== 'AMC Grind'), [], `${r} @${w}: мелкая кнопка`);
+    await shot(`${w}${dark ? 'd' : ''}${r.replaceAll('/', '_')}`);
+  }
+}
+assert.deepEqual(errors, [], 'ошибки в консоли');
+await browser.close();
+console.log(`Сквозная проверка пройдена: экранов ${routes.length}, размеров 6`);
