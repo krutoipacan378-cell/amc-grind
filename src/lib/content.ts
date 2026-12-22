@@ -6,6 +6,8 @@ import type { TopicContent } from '../content/types.ts';
 
 const files = import.meta.glob<string>('/content/*/*/*.md', { query: '?raw', import: 'default' });
 const cache = new Map<string, Promise<TopicContent>>();
+/** Уже загруженные темы: отдаются сразу, чтобы экран не мигал пустым при переходе. */
+const ready = new Map<string, TopicContent>();
 
 export const problemsOf = (slug: string) => index[slug] ?? [];
 export const isReady = (slug: string) => slug in index;
@@ -22,14 +24,14 @@ export function loadTopic(slug: string): Promise<TopicContent> {
       tricks: parseTricks(tricks!),
       problems: parseProblems(problems!),
     }));
-    p.catch(() => cache.delete(slug));
+    p.then((t) => ready.set(slug, t), () => cache.delete(slug));
     cache.set(slug, p);
   }
   return p;
 }
 
 export function useTopic(slug: string): { data?: TopicContent; error?: boolean } {
-  const [state, set] = useState<{ slug: string; data?: TopicContent; error?: boolean }>({ slug });
+  const [state, set] = useState<{ slug: string; data?: TopicContent; error?: boolean }>({ slug, data: ready.get(slug) });
   useEffect(() => {
     let live = true;
     loadTopic(slug).then(
@@ -40,5 +42,5 @@ export function useTopic(slug: string): { data?: TopicContent; error?: boolean }
       live = false;
     };
   }, [slug]);
-  return state.slug === slug ? state : {};
+  return state.slug === slug ? state : { data: ready.get(slug) };
 }

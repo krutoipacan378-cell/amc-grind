@@ -74,10 +74,11 @@ export const Prose = memo(function Prose({ src, lang }: { src: string; lang?: st
 export const Notes = memo(function Notes({ src }: { src: string }) {
   const blocks = parse(src);
   const out: ReactNode[] = [];
+  let sec = 0;
   for (let i = 0; i < blocks.length; i++) {
     const b = blocks[i]!;
     const key = i;
-    if (b.t === 'h2') out.push(<h2 key={key}><Inline text={b.src} /></h2>);
+    if (b.t === 'h2') out.push(<h2 key={key} id={`sec-${++sec}`} tabIndex={-1}><Inline text={b.src} /></h2>);
     else if (b.t === 'ul') out.push(...b.items.map((x, j) => <p key={`${key}-${j}`} className="rule"><Inline text={x} /></p>));
     else if (b.t === 'p') out.push(<p key={key} className="rule"><Inline text={b.src} /></p>);
     else {
@@ -97,3 +98,11 @@ export const Notes = memo(function Notes({ src }: { src: string }) {
   }
   return <>{out}</>;
 });
+
+/** Подразделы конспекта для оглавления. */
+export const sections = (src: string): string[] => parse(src).flatMap((b) => (b.t === 'h2' ? [b.src] : []));
+
+/** Начало условия одной строкой: по нему задача узнаётся в списке. */
+export function Opening({ statement }: { statement: string }) {
+  return <span className="opening" lang="en"><Inline text={statement.split('\n')[0]!} /></span>;
+}

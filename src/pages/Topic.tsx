@@ -1,10 +1,10 @@
-import { useEffect } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { Inline, Notes, Prose } from '../components/Markdown.tsx';
+import { useEffect, useState } from 'react';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Inline, Notes, Opening, Prose, sections } from '../components/Markdown.tsx';
 import { ProblemRunner } from '../components/ProblemRunner.tsx';
-import { BlockSign, Dots, Icon, Shell, blockAttr, plural } from '../components/ui.tsx';
+import { FocusBand, Link, MARK, Oval, Ovals, Shell, plural } from '../components/ui.tsx';
 import { BLOCKS, TOPICS, topicBySlug } from '../content/syllabus.ts';
-import type { TopicContent } from '../content/types.ts';
+import { LETTERS, type Letter, type TopicContent } from '../content/types.ts';
 import { isReady, problemsOf, useTopic } from '../lib/content.ts';
 import { mastery, statusOf } from '../lib/stats.ts';
 import { update, useStore } from '../lib/store.ts';
@@ -41,105 +41,138 @@ function Topic({ slug, tab, n }: { slug: string; tab: Tab; n?: number }) {
   if (tab === 'practice' && n) return <Practice slug={slug} n={n} data={data} error={error} />;
   const num = block.topics.findIndex((t) => t.slug === slug) + 1;
   return (
-    <Shell title={meta.ru} read>
-      <header className="topbar">
-        <Link className="btn btn--quiet btn--icon" to="/map" aria-label="Назад к карте"><Icon name="back" /></Link>
-        <BlockSign block={meta.block} small />
-        <span className="topbar-title">{block.en}, {`тема\u00a0${num}\u00a0из\u00a0${block.topics.length}`}</span>
-      </header>
-      <nav className="tabs" aria-label="Разделы темы">
-        {TABS.map(([t, label]) => (
-          <Link
-            key={t} className="tab" aria-current={t === tab ? 'page' : undefined} to={`/topic/${slug}/${t}`} replace
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
-      {error && <LoadError />}
-      {data && tab === 'notes' && <NotesTab slug={slug} data={data} />}
-      {data && tab === 'tricks' && <TricksTab slug={slug} data={data} />}
-      {data && tab === 'practice' && <PracticeTab slug={slug} />}
-      {data && tab === 'summary' && <SummaryTab slug={slug} data={data} />}
+    <Shell
+      title={meta.ru} block={meta.block}
+      head={
+        <div>
+          <h1 className="h-xl">{meta.ru}</h1>
+          <p className="lead-line"><i lang="en">{meta.en}</i><span>{`Тема ${num} из ${block.topics.length} в `}<span lang="en">{block.en}</span></span></p>
+        </div>
+      }
+    >
+      <div className="folder">
+        <nav className="tabs" aria-label="Разделы темы">
+          {TABS.map(([t, label]) => (
+            <Link key={t} className="tab" aria-current={t === tab ? 'page' : undefined} to={`/topic/${slug}/${t}`} replace>{label}</Link>
+          ))}
+        </nav>
+        <div className="sheet">
+          {error && <LoadError />}
+          {data && tab === 'notes' && <NotesTab slug={slug} data={data} />}
+          {data && tab === 'tricks' && <TricksTab slug={slug} data={data} />}
+          {data && tab === 'practice' && <PracticeTab slug={slug} data={data} />}
+          {data && tab === 'summary' && <SummaryTab slug={slug} data={data} />}
+        </div>
+      </div>
     </Shell>
   );
 }
 
 const LoadError = () => (
-  <div className="empty">
-    <h2 className="subtitle">Тема не загрузилась</h2>
+  <div className="stack">
+    <h2 className="h-md">Тема не загрузилась</h2>
     <p>Проверь интернет и обнови страницу. Прогресс сохранён в браузере.</p>
-    <button type="button" className="btn" onClick={() => location.reload()}>Обновить</button>
+    <div className="row"><button type="button" className="btn" onClick={() => location.reload()}>Обновить</button></div>
   </div>
 );
 
+/** Оглавление конспекта: метка напротив подраздела, который сейчас на экране. */
+function Contents({ src }: { src: string }) {
+  const list = sections(src);
+  const [at, setAt] = useState(0);
+  useEffect(() => {
+    const onScroll = () => {
+      const tops = [...document.querySelectorAll('[id^="sec-"]')].map((h) => h.getBoundingClientRect().top);
+      setAt(Math.max(0, tops.filter((t) => t < innerHeight * 0.35).length - 1));
+    };
+    onScroll();
+    addEventListener('scroll', onScroll, { passive: true });
+    return () => removeEventListener('scroll', onScroll);
+  }, []);
+  const go = (i: number) => {
+    const h = document.getElementById(`sec-${i + 1}`);
+    h?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    h?.focus({ preventScroll: true });
+  };
+  return (
+    <nav className="contents" aria-label="Подразделы конспекта">
+      <ol>
+        {list.map((x, i) => (
+          <li key={x}><button type="button" aria-current={i === at ? 'true' : undefined} onClick={() => go(i)}><Inline text={x.replace(/\s*\([^)]*\)$/, '')} /></button></li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
 function NotesTab({ slug, data }: { slug: string; data: TopicContent }) {
-  const meta = topicBySlug(slug)!;
   const first = data.problems[0]!;
   return (
-    <article className="sheet notes">
-      <h1 className="notes-title">{meta.ru}</h1>
-      <p className="notes-term" lang="en">{meta.en}</p>
-      <Notes src={data.notes} />
-      <footer className="notes-end">
-        <h2>Как перепишешь, решай:</h2>
-        <Prose src={first.statement} lang="en" />
-        <Link className="btn btn--primary" to={`/topic/${slug}/practice/1`}>Ответить на задачу 1</Link>
-        <Link className="btn" to={`/topic/${slug}/tricks`}>Сначала посмотреть приёмы</Link>
-      </footer>
-    </article>
+    <div className="lesson">
+      <Contents src={data.notes} />
+      <article className="notes">
+        <Notes src={data.notes} />
+        <footer className="notes-end">
+          <h2>Как перепишешь, решай:</h2>
+          <Prose src={first.statement} lang="en" />
+          <div className="row">
+            <Link className="btn" to={`/topic/${slug}/practice/1`}>Ответить на задачу 1</Link>
+            <Link className="link" to={`/topic/${slug}/tricks`}>Сначала посмотреть приёмы</Link>
+          </div>
+        </footer>
+      </article>
+    </div>
   );
 }
 
 function TricksTab({ slug, data }: { slug: string; data: TopicContent }) {
   return (
-    <>
-      <h1 className="sr-only">Приёмы: {topicBySlug(slug)!.ru}</h1>
-      <div className="tricks">
-        {data.tricks.map((t) => (
-          <article key={t.title} className="trick">
-            <div className="trick-body">
-              <h2 className="trick-name"><Inline text={t.title} /></h2>
-              <p className="trick-when">Когда: <Inline text={t.when} /></p>
-              <Prose src={t.body} />
-            </div>
-            <div className="trick-example"><Prose src={`**Пример.** ${t.example.charAt(0).toUpperCase()}${t.example.slice(1)}`} /></div>
-          </article>
-        ))}
-      </div>
-      <div className="row"><Link className="btn btn--primary" to={`/topic/${slug}/practice`}>К практике</Link></div>
-    </>
+    <div className="tricks">
+      {data.tricks.map((t) => (
+        <article key={t.title} className="trick">
+          <header>
+            <h2 className="h-md"><Inline text={t.title} /></h2>
+            <p className="trick-when"><b>Когда</b> <Inline text={t.when} /></p>
+          </header>
+          <div className="trick-body">
+            <Prose src={t.body} />
+            <div className="example"><Prose src={`**Пример.** ${t.example.charAt(0).toUpperCase()}${t.example.slice(1)}`} /></div>
+          </div>
+        </article>
+      ))}
+      <div className="row"><Link className="btn" to={`/topic/${slug}/practice`}>К практике</Link></div>
+    </div>
   );
 }
 
-function PracticeTab({ slug }: { slug: string }) {
+const STATUS = { new: 'впереди', clean: 'чисто', solved: 'не с первого раза', failed: 'не решена' };
+
+function PracticeTab({ slug, data }: { slug: string; data: TopicContent }) {
   const s = useStore();
-  const meta = topicBySlug(slug)!;
   const list = problemsOf(slug);
   const status = list.map((p) => statusOf(s, p.id));
   const done = status.filter((x) => x !== 'new').length;
   const next = status.indexOf('new');
-  const label = { new: 'впереди', clean: 'чисто', solved: 'не с первого раза', failed: 'не решена' };
   return (
-    <div className="sheet stack">
-      <div>
-        <h1 className="subtitle">{plural(list.length, 'задача', 'задачи', 'задач')}, от #{list[0]!.level} до #{list.at(-1)!.level}</h1>
-        <p className="muted">Идут по одной, последняя с подвохом. Решай в тетради, без калькулятора.</p>
-      </div>
-      <Dots items={status} block={meta.block} />
-      <div className="row">
-        <Link className="btn btn--primary" to={`/topic/${slug}/practice/${next < 0 ? 1 : next + 1}`}>
+    <div className="stack stack--lg">
+      <div className="between">
+        <div>
+          <h2 className="h-lg">{plural(list.length, 'задача', 'задачи', 'задач')}, от #{list[0]!.level} до #{list.at(-1)!.level}</h2>
+          <p className="muted">Идут по одной, последняя с подвохом. Решай в тетради, без калькулятора.</p>
+        </div>
+        <Link className="btn" to={`/topic/${slug}/practice/${next < 0 ? 1 : next + 1}`}>
           {done === 0 ? 'Начать практику' : next < 0 ? 'Пройти ещё раз' : `Продолжить с задачи ${next + 1}`}
         </Link>
-        {done > 0 && <Link className="btn" to={`/topic/${slug}/summary`}>Открыть сводку</Link>}
       </div>
-      <ol className="list" style={{ padding: 0, listStyle: 'none' }}>
-        {list.map((p, i) => (
+      <ol className="strip">
+        {data.problems.map((p, i) => (
           <li key={p.id}>
-            <Link className="list-row" to={`/topic/${slug}/practice/${i + 1}`}>
-              <Dots items={[status[i]!]} block={meta.block} />
-              <span className="list-main">Задача {i + 1} <span className="muted">уровень #{p.level}</span></span>
-              <span className="muted small">{label[status[i]!]}</span>
+            <Link className="strip-row" to={`/topic/${slug}/practice/${i + 1}`} data-next={i === next ? '' : undefined}>
+              <span className="strip-n"><span className="sr-only">Задача </span>{i + 1}</span>
+              <Oval mark={i === next ? 'current' : MARK[status[i]!]} seed={i} />
+              <Opening statement={p.statement} />
+              <span className="strip-level">уровень #{p.level}</span>
+              <span className="strip-status">{STATUS[status[i]!]}</span>
             </Link>
           </li>
         ))}
@@ -150,33 +183,50 @@ function PracticeTab({ slug }: { slug: string }) {
 
 function Practice({ slug, n, data, error }: { slug: string; n: number; data?: TopicContent; error?: boolean }) {
   const nav = useNavigate();
+  const { state } = useLocation();
   const s = useStore();
   const meta = topicBySlug(slug)!;
-  const total = problemsOf(slug).length;
+  const list = problemsOf(slug);
+  const total = list.length;
   if (!Number.isInteger(n) || n < 1 || n > total) return <Navigate to={`/topic/${slug}/practice`} replace />;
   const problem = data?.problems[n - 1];
   const last = n === total;
+  const pick = (state as { pick?: Letter } | null)?.pick;
   return (
-    <Shell title={`Задача ${n}. ${meta.ru}`} focus read>
-      <header className="topbar">
-        <Link className="btn btn--quiet btn--icon" to={`/topic/${slug}/practice`} aria-label="Назад к теме"><Icon name="back" /></Link>
-        <h1 className="topbar-title" tabIndex={-1} style={{ fontSize: 'inherit' }}>Задача {n} из {total}</h1>
-        <Dots items={problemsOf(slug).map((p) => statusOf(s, p.id))} block={meta.block} current={n - 1} />
-      </header>
+    <Shell
+      title={`Задача ${n}. ${meta.ru}`} block={meta.block}
+      focus={<FocusBand back={`/topic/${slug}/practice`} backLabel="Назад к теме" title={`Задача ${n} из ${total}`} note={meta.ru} marks={list.map((p) => statusOf(s, p.id))} at={n - 1} />}
+    >
       {error && <LoadError />}
       {problem && (
         <ProblemRunner
-          key={problem.id} problem={problem} mode="practice" last={last} nextLabel={last ? 'Открыть сводку' : 'Следующая задача'}
-          onNext={() => nav(last ? `/topic/${slug}/summary` : `/topic/${slug}/practice/${n + 1}`, { replace: true })}
+          key={problem.id} problem={problem} mode="practice" last={last} num={n} nextLabel={last ? 'Открыть сводку' : 'Следующая задача'}
+          initial={pick && LETTERS.includes(pick) ? pick : undefined}
+          onNext={() => nav(last ? `/topic/${slug}/summary` : `/topic/${slug}/practice/${n + 1}`, { replace: true, viewTransition: true })}
         />
       )}
     </Shell>
   );
 }
 
+/** Процент набегает, пока закрашиваются кружки рядом. */
+function Count({ to }: { to: number }) {
+  const [n, setN] = useState(() => (matchMedia('(prefers-reduced-motion: reduce)').matches ? to : 0));
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return setN(to);
+    const t0 = performance.now();
+    let id = requestAnimationFrame(function step(t) {
+      const k = Math.min(1, Math.max(0, t - t0) / 900);
+      setN(Math.round(to * (1 - (1 - k) ** 3)));
+      if (k < 1) id = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [to]);
+  return <><span aria-hidden="true">{n}</span><span className="sr-only">{to}</span></>;
+}
+
 function SummaryTab({ slug, data }: { slug: string; data: TopicContent }) {
   const s = useStore();
-  const meta = topicBySlug(slug)!;
   const list = data.problems;
   const status = list.map((p) => statusOf(s, p.id));
   const count = (k: string) => status.filter((x) => x === k).length;
@@ -185,36 +235,35 @@ function SummaryTab({ slug, data }: { slug: string; data: TopicContent }) {
   const next = TOPICS.slice(TOPICS.findIndex((t) => t.slug === slug) + 1).find((t) => isReady(t.slug));
   if (left === list.length) {
     return (
-      <div className="empty">
-        <h1 className="subtitle">Сводка появится после практики</h1>
+      <div className="stack">
+        <h2 className="h-lg">Сводка появится после практики</h2>
         <p>Здесь будет видно, что решено чисто, а что стоит повторить.</p>
-        <Link className="btn btn--primary" to={`/topic/${slug}/practice/1`}>Начать практику</Link>
+        <div className="row"><Link className="btn" to={`/topic/${slug}/practice/1`}>Начать практику</Link></div>
       </div>
     );
   }
   return (
-    <div className="sheet stack stack--lg" data-block={blockAttr[meta.block]}>
-      <div className="stack">
-        <h1 className="subtitle">Освоено {mastery(s, slug, list)}%</h1>
-        <Dots items={status} block={meta.block} />
-        <dl className="stats">
-          <div className="stat"><dt>Решено чисто</dt><dd>{count('clean')} <small>из {list.length}</small></dd></div>
-          <div className="stat"><dt>С ошибкой или подсказкой</dt><dd>{count('solved')}</dd></div>
-          <div className="stat"><dt>Не решено</dt><dd>{count('failed')}</dd></div>
-        </dl>
+    <div className="stack stack--lg">
+      <div className="result">
+        <p className="result-num"><Count to={mastery(s, slug, list)} />%</p>
+        <div className="stack">
+          <h2 className="h-lg">Освоено</h2>
+          <div className="result-ovals"><Ovals items={status} /></div>
+          <p>Решено чисто <b>{count('clean')}</b> из {list.length}, с ошибкой или подсказкой <b>{count('solved')}</b>, не решено <b>{count('failed')}</b>.</p>
+        </div>
       </div>
-      <div className="stack">
-        <h2 className="subtitle">Слабые места</h2>
+      <section className="stack">
+        <h2 className="h-md">Слабые места</h2>
         {weak.length === 0 && <p>{left ? 'Пока нет: всё решённое вышло с первой попытки.' : 'Нет: вся тема решена с первой попытки.'}</p>}
         {weak.length > 0 && (
           <>
-            <ul className="list" style={{ padding: 0, listStyle: 'none' }}>
-              {weak.map(({ p, i }) => {
+            <ul className="weak">
+              {weak.map(({ p, i, st }) => {
                 const a = s.attempts.findLast((x) => x.p === p.id);
                 const why = p.options.find((o) => o.key === a?.wrong)?.mistake;
                 return (
-                  <li key={p.id} className="weak">
-                    <Link to={`/topic/${slug}/practice/${i + 1}`}>Задача {i + 1}, уровень #{p.level}</Link>
+                  <li key={p.id}>
+                    <Link to={`/topic/${slug}/practice/${i + 1}`}><Oval mark={st === 'solved' ? 'helped' : 'failed'} seed={i} />Задача {i + 1}, уровень #{p.level}</Link>
                     {why ? <Prose src={why} /> : <p>Решена с подсказкой.</p>}
                   </li>
                 );
@@ -223,14 +272,14 @@ function SummaryTab({ slug, data }: { slug: string; data: TopicContent }) {
             <p className="muted">Эти задачи придут на повторение в разделе «Ошибки».</p>
           </>
         )}
-      </div>
+      </section>
       <div className="row">
         {left > 0 ? (
-          <Link className="btn btn--primary" to={`/topic/${slug}/practice/${status.indexOf('new') + 1}`}>Решить оставшиеся: {left}</Link>
+          <Link className="btn" to={`/topic/${slug}/practice/${status.indexOf('new') + 1}`}>Решить оставшиеся: {left}</Link>
         ) : next ? (
-          <Link className="btn btn--primary" to={`/topic/${next.slug}`}>Следующая тема: {next.ru}</Link>
+          <Link className="btn" to={`/topic/${next.slug}`}>Следующая тема: {next.ru}</Link>
         ) : (
-          <Link className="btn btn--primary" to="/map">К карте</Link>
+          <Link className="btn" to="/map">К карте</Link>
         )}
       </div>
     </div>

@@ -1,48 +1,86 @@
-import { useEffect, type ReactNode } from 'react';
-import { NavLink } from 'react-router-dom';
-import type { BlockId } from '../content/syllabus.ts';
-import type { ProblemStatus } from '../lib/stats.ts';
-import { dueReviews } from '../lib/stats.ts';
+import { useEffect, useLayoutEffect, type CSSProperties, type ReactNode } from 'react';
+import { Link as RouterLink, NavLink, useLocation, type LinkProps } from 'react-router-dom';
+import { topicBySlug, type BlockId } from '../content/syllabus.ts';
+import { scribble } from '../lib/scribble.ts';
+import { dueReviews, weeks, type ProblemStatus } from '../lib/stats.ts';
 import { dayOf, isSaveFailed, useStore } from '../lib/store.ts';
 
+/** Ссылка, при которой лист и заголовок переезжают на новый экран, а не мигают. */
+export const Link = (p: LinkProps) => <RouterLink viewTransition {...p} />;
+
 const PATHS = {
-  today: 'M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4',
-  map: 'M3.5 6a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M3.5 18a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M5 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M12 6h8M12 12h8M12 18h8',
-  train: 'M4.5 13.5a7.5 7.5 0 1 0 15 0 7.5 7.5 0 1 0-15 0M12 13.5V9M9.5 2.5h5M18.5 6.5l1.5-1.5',
-  errors: 'M20 12a8 8 0 1 1-2.6-5.9M20 3v4.5h-4.5M9.5 9.5l5 5m0-5-5 5',
+  today: 'M5 5.5h14v14H5zM5 10h14M9 3v4M15 3v4',
+  map: 'M4 6.5h5M4 12h5M4 17.5h5M13 6.5h7M13 12h7M13 17.5h7',
+  train: 'M4.5 13.5a7.5 7.5 0 1 0 15 0 7.5 7.5 0 1 0-15 0M12 13.5V9M9.5 2.5h5',
+  errors: 'M20 12a8 8 0 1 1-2.6-5.9M20 3v4.5h-4.5',
   more: 'M4 7h16M4 12h16M4 17h10',
-  back: 'M14.5 5.5 8 12l6.5 6.5',
+  back: 'M14.5 5 7.5 12l7 7',
   chev: 'M6 9.5l6 6 6-6',
-  strike: 'M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0M3.5 20.5l17-17',
+  strike: 'M4 17 20 7M6 7.5c3-2 9-2 12 0 3 2.5 3 6.5 0 9-3 2-9 2-12 0-3-2.5-3-6.5 0-9z',
   figure: 'M4 19.5h16L4 5.5zM4 16h3.5v3.5',
-  ok: 'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M7.5 12.5l3 3 6-6.5',
-  bad: 'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M8.5 8.5l7 7m0-7-7 7',
   hint: 'M9 18h6M10 21h4M12 3a6.5 6.5 0 0 0-3.8 11.8c.5.4.8 1 .8 1.7h6c0-.7.3-1.3.8-1.7A6.5 6.5 0 0 0 12 3z',
 };
 
 export function Icon({ name, className }: { name: keyof typeof PATHS; className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg className={className} viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" strokeLinejoin="miter" aria-hidden="true">
       <path d={PATHS[name]} />
     </svg>
   );
 }
 
-export const blockAttr: Record<BlockId, string> = { cp: 'cp', nt: 'nt', al: 'alg', ge: 'geo' };
-
-export function BlockSign({ block, small }: { block: BlockId; small?: boolean }) {
-  const inner = {
-    cp: <><circle cx="18" cy="18" r="15.5" /><text x="18" y="23">n!</text></>,
-    nt: <><rect x="3" y="3" width="30" height="30" rx="2" /><path d="M11 12.5h14M11 18h14M11 23.5h14" /></>,
-    al: <><path d="M18 1.5 34.5 18 18 34.5 1.5 18z" /><text x="18" y="22.5">x</text></>,
-    ge: <><path d="M4 31h28L4 5z" /><path d="M4 25h6v6" /></>,
-  }[block];
+/** Пометка ручкой: галочка или крест, рисуется штрихом. */
+export function PenMark({ ok }: { ok: boolean }) {
   return (
-    <svg className={`block-sign${small ? ' block-sign--sm' : ''}`} data-block={blockAttr[block]} viewBox="0 0 36 36" aria-hidden="true">
-      {inner}
+    <svg className={ok ? 'pen pen--ok' : 'pen pen--bad'} viewBox="0 0 40 32" aria-hidden="true">
+      {ok
+        ? ['pen-halo', 'pen-ink'].map((c) => <path key={c} className={c} pathLength={1} d="M4 18.500c3.5 2 6 5.2 8 9.500C17 18 25 8.5 37 3" />)
+        : <><path pathLength={1} d="M7 4.500c7 6 16 14.5 25 23.5" /><path pathLength={1} d="M32.5 3C25 9.5 15 18 6.5 28.5" /></>}
     </svg>
   );
 }
+
+/* ---- Кружки бланка ---- */
+
+const FULL = Array.from({ length: 11 }, (_, i) => scribble(20, 14, i + 3, 7));
+const HALF = Array.from({ length: 5 }, (_, i) => scribble(20, 14, i + 40, 3, -0.85, -0.12));
+
+export type Mark = 'open' | 'clean' | 'helped' | 'failed' | 'current';
+
+/** Маленький овал бланка. Печать цветом блока, закраска карандашом, крест ручкой. */
+export function Oval({ mark, seed = 0 }: { mark: Mark; seed?: number }) {
+  return (
+    <svg className="oval" data-mark={mark} viewBox="-2 -2 24 18" style={{ '--i': seed } as CSSProperties} aria-hidden="true">
+      <ellipse cx="10" cy="7" rx="9" ry="6" />
+      {mark === 'clean' && <path pathLength={1} d={FULL[seed % FULL.length]} />}
+      {mark === 'helped' && <path pathLength={1} d={HALF[seed % HALF.length]} />}
+      {mark === 'failed' && <path pathLength={1} className="oval-x" d="M4 1.5 16 12.500M16 1.5 4 12.5" />}
+    </svg>
+  );
+}
+
+export const MARK: Record<ProblemStatus, Mark> = { new: 'open', clean: 'clean', solved: 'helped', failed: 'failed' };
+
+export function Ovals({ items, current, from = 0 }: { items: ProblemStatus[]; current?: number; from?: number }) {
+  const n = (k: ProblemStatus) => items.filter((x) => x === k).length;
+  const label =
+    (current === undefined ? '' : `Задача ${current + 1} из ${items.length}. `) +
+    `Чисто: ${n('clean')}, с ошибкой или подсказкой: ${n('solved')}, не решено: ${n('failed')}, впереди: ${n('new')}`;
+  return (
+    <span className="ovals" role="img" aria-label={label}>
+      {items.map((x, i) => <Oval key={i} mark={i === current && x === 'new' ? 'current' : MARK[x]} seed={from + i} />)}
+    </span>
+  );
+}
+
+/** Трудность в номерах настоящего AMC 10. */
+export function Level({ n }: { n: number }) {
+  return <p className="level" data-level={n <= 10 ? 1 : n <= 20 ? 2 : 3}><i /><i /><i />Сложность: как #{n}<span> на AMC 10</span></p>;
+}
+
+/* ---- Каркас ---- */
+
+export const blockAttr: Record<BlockId, string> = { cp: 'cp', nt: 'nt', al: 'al', ge: 'ge' };
 
 const NAV = [
   ['/', 'today', 'Сегодня'],
@@ -52,31 +90,90 @@ const NAV = [
   ['/more', 'more', 'Ещё'],
 ] as const;
 
-export function Shell({ title, focus, read, children }: { title: string; focus?: boolean; read?: boolean; children: ReactNode }) {
+/** Дорожка меток по краю бланка: одна метка на неделю до экзамена. */
+function WeekTrack() {
   const s = useStore();
-  const due = dueReviews(s, dayOf(Date.now())).length;
+  const { list, left } = weeks(s.attempts, dayOf(Date.now()));
+  if (left <= 0) return null;
+  const busy = list.filter((w) => w === 'done').length;
+  return (
+    <div className="track" role="img" aria-label={`Недели до ноября 2027. Прошло с занятиями: ${busy}, осталось: ${left}`}>
+      {list.map((w, i) => <i key={i} data-week={w} data-now={i === list.length - left ? '' : undefined} />)}
+    </div>
+  );
+}
+
+interface ShellProps {
+  title: string;
+  block?: BlockId;
+  /** Шапка экрана задачи вместо навигации. */
+  focus?: ReactNode;
+  /** Заголовок на цветном поле. Лист под ним заходит на поле краем. */
+  head?: ReactNode;
+  /** Содержимое начинается под полем, а не поверх него. */
+  flat?: boolean;
+  children: ReactNode;
+}
+
+export function Shell({ title, block, focus, head, flat, children }: ShellProps) {
+  const s = useStore();
+  const inTopic = useLocation().pathname.startsWith('/topic/');
+  const today = dayOf(Date.now());
+  const due = dueReviews(s, today).length;
+  const { left } = weeks(s.attempts, today);
+  // Краска всего приложения: блок открытой темы, на общих экранах блок, где ты сейчас занимаешься
+  const ink = blockAttr[block ?? topicBySlug(s.last ?? '')?.block ?? 'cp'];
   useEffect(() => {
     document.title = `${title} | AMC Grind`;
   }, [title]);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.block = ink;
+  }, [ink]);
+  useEffect(() => {
+    // Панель браузера на телефоне того же цвета, что шапка
+    const paint = () => {
+      const band = document.querySelector('.band');
+      if (band) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(band).backgroundColor);
+    };
+    const dark = matchMedia('(prefers-color-scheme: dark)');
+    paint();
+    dark.addEventListener('change', paint);
+    return () => dark.removeEventListener('change', paint);
+  }, [ink, s.settings.theme]);
   return (
     <div className={focus ? 'app app--focus' : 'app'}>
-      <nav className="nav" aria-label="Разделы">
-        <NavLink className="brand" to="/">AMC Grind</NavLink>
-        <ul className="nav-list">
-          {NAV.map(([to, icon, label]) => (
-            <li key={to}>
-              <NavLink className="nav-link" to={to} end={to === '/'}>
-                <Icon name={icon} />
-                <span>{label}</span>
-                {icon === 'errors' && due > 0 && <span className="nav-count" aria-label={`${due} на сегодня`}>{due}</span>}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <main className={read ? 'main main--read' : 'main'}>
+      <svg className="defs" aria-hidden="true">
+        {/* Зерно грифеля: бумага слегка просвечивает сквозь штрих */}
+        <filter id="graphite" x="-10%" y="-10%" width="120%" height="120%">
+          <feTurbulence type="fractalNoise" baseFrequency=".9 .6" numOctaves="2" seed="4" />
+          <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.5 0 0 0 .2" />
+          <feComposite in="SourceGraphic" operator="in" />
+        </filter>
+      </svg>
+      <header className="band">
+        {focus ?? (
+          <>
+            <WeekTrack />
+            <div className="band-row">
+              <NavLink className="brand" to="/" viewTransition>AMC Grind</NavLink>
+              <nav className="nav" aria-label="Разделы">
+                {NAV.map(([to, icon, label]) => (
+                  <NavLink key={to} className="nav-link" to={to} end={to === '/'} viewTransition data-here={to === '/map' && inTopic ? '' : undefined}>
+                    <Icon name={icon} />
+                    <span>{label}</span>
+                    {icon === 'errors' && due > 0 && <span className="nav-count" aria-label={`${due} на сегодня`}>{due}</span>}
+                  </NavLink>
+                ))}
+              </nav>
+              {left > 0 && <p className="band-left">{plural(left, 'неделя', 'недели', 'недель')}<span> до ноября 2027</span></p>}
+            </div>
+            {head && <div className="band-head">{head}</div>}
+          </>
+        )}
+      </header>
+      <main className={head ? (flat ? 'main main--flat' : 'main main--lap') : 'main'}>
         {isSaveFailed() && (
-          <div className="panel panel--bad" role="alert">
+          <div className="alert" role="alert">
             <p>Браузер не даёт сохранить прогресс. Скачай его файлом в разделе «Ещё», чтобы не потерять.</p>
           </div>
         )}
@@ -86,17 +183,19 @@ export function Shell({ title, focus, read, children }: { title: string; focus?:
   );
 }
 
-const DOT: Record<ProblemStatus, string | undefined> = { new: undefined, clean: 'clean', solved: 'helped', failed: 'failed' };
-
-export function Dots({ items, block, current }: { items: ProblemStatus[]; block: BlockId; current?: number }) {
-  const n = (k: ProblemStatus) => items.filter((x) => x === k).length;
-  const label =
-    (current === undefined ? '' : `Задача ${current + 1} из ${items.length}. `) +
-    `Чисто: ${n('clean')}, с ошибкой или подсказкой: ${n('solved')}, не решено: ${n('failed')}, впереди: ${n('new')}`;
+/** Шапка экрана задачи: дорожка меток показывает задачи набора. */
+export function FocusBand({ back, backLabel, title, note, marks, at }: { back: string; backLabel: string; title: string; note?: string; marks: ProblemStatus[]; at: number }) {
   return (
-    <span className="dots" data-block={blockAttr[block]} role="img" aria-label={label}>
-      {items.map((x, i) => <span key={i} className="dot" data-state={i === current ? 'current' : DOT[x]} />)}
-    </span>
+    <>
+      <div className="track track--set" aria-hidden="true">
+        {marks.map((m, i) => <i key={i} data-mark={MARK[m]} data-at={i === at ? '' : undefined} />)}
+      </div>
+      <div className="band-row">
+        <Link className="band-back" to={back} aria-label={backLabel}><Icon name="back" /></Link>
+        <h1 className="band-title" tabIndex={-1}>{title}</h1>
+        {note && <p className="band-left">{note}</p>}
+      </div>
+    </>
   );
 }
 

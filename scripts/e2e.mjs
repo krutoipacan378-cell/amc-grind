@@ -86,6 +86,12 @@ await choose(bad); await tick(); await click('Ответить'); await tick();
 await choose(ps[2].answer); await tick(); await click('Ответить'); await tick();
 st = await saved();
 assert.deepEqual([st.attempts.at(-1).clean, st.attempts.at(-1).solved], [false, true]);
+
+// Нажатие на вариант на экране «Сегодня» открывает задачу с этим же вариантом
+await go('/');
+await page.waitForSelector('.choice');
+await choose('B');
+await page.waitForFunction(() => location.hash.endsWith('/practice/4') && document.querySelector('.choice[data-state="selected"] .bubble')?.textContent === 'B', { timeout: 3000 });
 for (let i = 3; i < ps.length; i++) {
   await go(`/topic/${slug}/practice/${i + 1}`);
   await choose(ps[i].answer); await tick(); await click('Ответить'); await tick();
@@ -123,7 +129,7 @@ await page.evaluate(() => {
 await page.reload();
 await go('/mistakes/review');
 await page.waitForSelector('.choice');
-assert.match(await text(), /Повторение, 1 из 2/);
+assert.match(await text('h1'), /Повторение, 1 из 2/);
 for (let k = 0; k < 2; k++) {
   const id = (await saved()).reviews[ps[0].id].step === 0 && !(await saved()).attempts.some((a) => a.p === ps[0].id && a.mode === 'review') ? 0 : 2;
   await choose(ps[id].answer); await tick(); await click('Ответить'); await tick();
@@ -138,7 +144,7 @@ const routes = ['/', '/map', '/train', '/mistakes', '/more', '/glossary',
     ...['notes', 'tricks', 'practice', 'summary'].map((x) => `/topic/${s}/${x}`),
     ...c.problems.map((_, i) => `/topic/${s}/practice/${i + 1}`),
   ])];
-// Шесть размеров идут одновременно, каждый в своей вкладке; замечания собираются все сразу
+// Семь размеров идут одновременно, каждый в своей вкладке; замечания собираются все сразу
 const problems = [];
 const check = async (w, dark) => {
   const p = await ctx.newPage();
@@ -172,8 +178,8 @@ const check = async (w, dark) => {
   }
   await p.close();
 };
-await Promise.all([[320, false], [375, true], [375, false], [768, false], [1440, true], [1440, false]].map((a) => check(...a)));
+await Promise.all([[320, false], [375, true], [375, false], [768, false], [1040, false], [1440, true], [1440, false]].map((a) => check(...a)));
 if (problems.length) { console.error(problems.join('\n')); await browser.close(); process.exit(1); }
 assert.deepEqual(errors, [], 'ошибки в консоли');
 await browser.close();
-console.log(`Сквозная проверка пройдена: экранов ${routes.length}, размеров 6`);
+console.log(`Сквозная проверка пройдена: экранов ${routes.length}, размеров 7`);

@@ -1,6 +1,10 @@
 import { useRef } from 'react';
 import { LETTERS, type Letter, type Option } from '../content/types.ts';
+import { scribble } from '../lib/scribble.ts';
 import { Inline } from './Markdown.tsx';
+import { PenMark } from './ui.tsx';
+
+const FILL = LETTERS.map((_, i) => scribble(54, 36, i + 21, 13));
 
 /** Число, дробь или корень помещаются в колонку, всё длиннее идёт строками. */
 export function needRows(options: Option[]): boolean {
@@ -30,7 +34,7 @@ export function Choices({ options, answer, picked, out, wrong, solved, locked, o
   const release = () => clearTimeout(timer.current);
   return (
     <div className={needRows(options) ? 'choices choices--rows' : 'choices'} role="group" aria-label="Варианты ответа">
-      {options.map((o) => {
+      {options.map((o, i) => {
         const isWrong = wrong.has(o.key);
         const state = solved && o.key === answer ? 'correct' : isWrong ? 'wrong' : locked && o.key === answer ? 'missed' : picked === o.key ? 'selected' : 'idle';
         const status = state === 'correct' ? ', верно' : state === 'wrong' ? ', неверно' : state === 'missed' ? ', верный ответ' : out.has(o.key) ? ', вычеркнут' : '';
@@ -59,7 +63,17 @@ export function Choices({ options, answer, picked, out, wrong, solved, locked, o
               else onTap(o.key);
             }}
           >
-            <span className="bubble">{o.key}</span>
+            <span className="bubble">
+              <svg className="bubble-form" viewBox="-6 -6 66 48" aria-hidden="true">
+                <ellipse className="bubble-ring" cx="27" cy="18" rx="26" ry="17" />
+                {(state === 'selected' || state === 'correct' || state === 'wrong') && (
+                  <g className="bubble-lead"><ellipse cx="27" cy="18" rx="25" ry="16" /><path pathLength={1} d={FILL[i]} /></g>
+                )}
+              </svg>
+              <span>{o.key}</span>
+              {(state === 'correct' || state === 'missed') && <PenMark ok />}
+              {state === 'wrong' && <PenMark ok={false} />}
+            </span>
             <span className="choice-value"><Inline text={o.text} /></span>
             {status && <span className="sr-only">{status}</span>}
           </button>

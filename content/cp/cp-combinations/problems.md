@@ -33,13 +33,16 @@ $$10 \cdot 20 = 200$$
 A path from $(0, 0)$ to $(4, 3)$ consists of steps of length $1$, each going right or up. How many such paths pass through the point $(2, 1)$?
 
 ```fig
-pt A 0 0 sw
-pt B 4 3 ne
-pt P 2 1 ne
+pt A 0 0
+pt B 4 3
+pt P 2 1
 grid 0 0 4 3
 dot A
 dot B
 dot P
+text -0.1 -0.35 "(0, 0)"
+text 4.1 3.35 "(4, 3)"
+text 2.45 1.25 "(2, 1)"
 ```
 
 A. $9$ // Ты сложил $3 + 6$. Каждый путь до точки продолжается любым путём после неё, числа перемножаются.

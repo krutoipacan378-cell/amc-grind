@@ -1,16 +1,21 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Opening } from '../components/Markdown.tsx';
 import { ProblemRunner } from '../components/ProblemRunner.tsx';
-import { BlockSign, Icon, Shell, plural } from '../components/ui.tsx';
+import { FocusBand, Link, Oval, Ovals, Shell, blockAttr, plural } from '../components/ui.tsx';
 import { topicBySlug } from '../content/syllabus.ts';
 import { exists, problemsOf, slugOf, useTopic } from '../lib/content.ts';
-import { dueReviews } from '../lib/stats.ts';
+import { dueReviews, statusOf } from '../lib/stats.ts';
 import { INTERVALS, dayOf, useStore } from '../lib/store.ts';
 
 const dateRu = (day: string) => {
   const [y, m, d] = day.split('-').map(Number) as [number, number, number];
   return new Date(y, m - 1, d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
 };
+
+function Start({ slug, i }: { slug: string; i: number }) {
+  const p = useTopic(slug).data?.problems[i];
+  return p ? <Opening statement={p.statement} /> : <span className="opening">задача {i + 1}</span>;
+}
 
 export function Mistakes() {
   const s = useStore();
@@ -19,42 +24,55 @@ export function Mistakes() {
   const rows = Object.entries(s.reviews)
     .filter(([id]) => exists(id))
     .sort((a, b) => Number(!!a[1].done) - Number(!!b[1].done) || a[1].due.localeCompare(b[1].due));
+  const groups = [
+    ['Сегодня', rows.filter(([, r]) => !r.done && r.due <= today)],
+    ['Позже', rows.filter(([, r]) => !r.done && r.due > today)],
+    ['Закреплены', rows.filter(([, r]) => r.done)],
+  ] as const;
   return (
-    <Shell title="Ошибки">
-      <h1 className="title">Ошибки</h1>
+    <Shell
+      title="Ошибки"
+      head={
+        <>
+          <h1 className="h-xl">Ошибки</h1>
+          {due.length > 0 && <Link className="btn" to="/mistakes/review">Повторить {plural(due.length, 'задачу', 'задачи', 'задач')}</Link>}
+        </>
+      }
+    >
       {rows.length === 0 ? (
-        <section className="empty">
-          <h2 className="subtitle">Ошибок пока нет</h2>
+        <section className="sheet stack">
+          <h2 className="h-lg">Ошибок пока нет</h2>
           <p>Сюда попадёт каждая задача, где первый ответ был неверным или понадобилась подсказка. Она вернётся через 1, 3, 7, 21 и 60 дней.</p>
-          <Link className="btn" to="/map">Выбрать тему</Link>
+          <div className="row"><Link className="btn" to="/map">Выбрать тему</Link></div>
         </section>
       ) : (
-        <>
-          <section className="sheet stack">
-            <h2 className="subtitle">{due.length ? `Сегодня ${plural(due.length, 'задача', 'задачи', 'задач')}` : 'Сегодня повторять нечего'}</h2>
-            <p className="muted">Решишь чисто: задача вернётся позже. Ошибёшься: вернётся завтра.</p>
-            {due.length > 0 && <div className="row"><Link className="btn btn--primary" to="/mistakes/review">Начать повторение</Link></div>}
-          </section>
-          <section className="sheet">
-            <h2 className="subtitle">Все задачи на повторении</h2>
-            <ul className="list" style={{ padding: 0, listStyle: 'none' }}>
-              {rows.map(([id, r]) => {
-                const t = topicBySlug(slugOf(id))!;
-                const i = problemsOf(t.slug).findIndex((p) => p.id === id);
-                return (
-                  <li key={id}><Link className="list-row" to={`/topic/${t.slug}/practice/${i + 1}`}>
-                    <BlockSign block={t.block} small />
-                    <span className="list-main">Задача {i + 1}, #{problemsOf(t.slug)[i]!.level}<br /><span className="muted small">{t.ru}</span></span>
-                    <span className="muted small" style={{ textAlign: 'right' }}>
-                      {r.done ? 'закреплена' : r.due <= today ? 'сегодня' : dateRu(r.due)}
-                      {!r.done && <><br />шаг {r.step + 1} из {INTERVALS.length}</>}
-                    </span>
-                  </Link></li>
-                );
-              })}
-            </ul>
-          </section>
-        </>
+        <section className="sheet">
+          <p className="muted">Решишь чисто: закрасится ещё один кружок, задача вернётся позже. Ошибёшься: вернётся завтра и начнёт сначала.</p>
+          {groups.map(([name, list]) => list.length > 0 && (
+            <div key={name} className="review-group">
+              <h2 className="h-md">{name}</h2>
+              <ul>
+                {list.map(([id, r], j) => {
+                  const t = topicBySlug(slugOf(id))!;
+                  const i = problemsOf(t.slug).findIndex((p) => p.id === id);
+                  const step = r.done ? INTERVALS.length : r.step;
+                  return (
+                    <li key={id} data-block={blockAttr[t.block]}>
+                      <Link className="review" to={`/topic/${t.slug}/practice/${i + 1}`}>
+                        <b>{t.ru}</b>
+                        <Start slug={t.slug} i={i} />
+                        <span className="ovals" role="img" aria-label={`Пройдено повторений: ${step} из ${INTERVALS.length}`}>
+                          {INTERVALS.map((d, q) => <Oval key={d} mark={q < step ? 'clean' : 'open'} seed={j * 3 + q} />)}
+                        </span>
+                        <span className="review-day">{r.done ? 'готово' : r.due <= today ? `уровень #${problemsOf(t.slug)[i]!.level}` : dateRu(r.due)}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </section>
       )}
     </Shell>
   );
@@ -69,31 +87,40 @@ export function ReviewRun() {
   if (!id) {
     const ok = queue.filter((q) => s.attempts.findLast((a) => a.p === q)?.clean).length;
     return (
-      <Shell title="Повторение" read>
-        <section className="empty">
-          <h1 className="subtitle">{queue.length ? 'Повторение закончено' : 'Повторять сегодня нечего'}</h1>
-          <p>{queue.length ? `Чисто решено ${ok} из ${queue.length}. ${ok < queue.length ? 'Остальные вернутся завтра.' : 'Следующая встреча с ними позже.'}` : 'Загляни завтра или реши новую тему.'}</p>
-          <Link className="btn btn--primary" to="/">На главную</Link>
+      <Shell
+        title="Повторение"
+        head={
+          <div>
+            <h1 className="h-xl">{queue.length ? 'Повторение закончено' : 'Повторять сегодня нечего'}</h1>
+            {queue.length > 0 && <p className="lead-line"><Ovals items={queue.map((q) => statusOf(s, q))} /></p>}
+          </div>
+        }
+      >
+        <section className="sheet stack">
+          <p>{queue.length ? `Чисто решено ${ok} из ${queue.length}. ${ok < queue.length ? 'Остальные вернутся завтра.' : 'Следующий возврат у всех позже.'}` : 'Загляни завтра или реши новую тему.'}</p>
+          <div className="row"><Link className="btn" to="/">На главную</Link></div>
         </section>
       </Shell>
     );
   }
-  return <ReviewOne key={id} id={id} i={i} total={queue.length} onNext={() => setI(i + 1)} />;
+  return <ReviewOne key={id} id={id} i={i} queue={queue} onNext={() => setI(i + 1)} />;
 }
 
-function ReviewOne({ id, i, total, onNext }: { id: string; i: number; total: number; onNext: () => void }) {
+function ReviewOne({ id, i, queue, onNext }: { id: string; i: number; queue: string[]; onNext: () => void }) {
+  const s = useStore();
   const slug = slugOf(id);
+  const meta = topicBySlug(slug)!;
   const { data, error } = useTopic(slug);
   const problem = data?.problems.find((p) => p.id === id);
+  const total = queue.length;
   const last = i === total - 1;
   return (
-    <Shell title="Повторение" focus read>
-      <header className="topbar">
-        <Link className="btn btn--quiet btn--icon" to="/mistakes" aria-label="Назад к ошибкам"><Icon name="back" /></Link>
-        <h1 className="topbar-title" tabIndex={-1} style={{ fontSize: 'inherit' }}>Повторение, {i + 1} из {total}</h1>
-      </header>
-      {error && <div className="empty"><h2 className="subtitle">Задача не загрузилась</h2><p>Проверь интернет и обнови страницу.</p></div>}
-      {problem && <ProblemRunner problem={problem} mode="review" last={last} nextLabel={last ? 'Закончить' : 'Следующая задача'} onNext={onNext} />}
+    <Shell
+      title="Повторение" block={meta.block}
+      focus={<FocusBand back="/mistakes" backLabel="Назад к ошибкам" title={`Повторение, ${i + 1} из ${total}`} note={meta.ru} marks={queue.map((q, j) => (j < i ? statusOf(s, q) : 'new'))} at={i} />}
+    >
+      {error && <div className="stack"><h2 className="h-md">Задача не загрузилась</h2><p>Проверь интернет и обнови страницу.</p></div>}
+      {problem && <ProblemRunner problem={problem} mode="review" last={last} num={i + 1} nextLabel={last ? 'Закончить' : 'Следующая задача'} onNext={onNext} />}
     </Shell>
   );
 }

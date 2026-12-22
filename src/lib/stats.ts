@@ -56,3 +56,27 @@ export const dueReviews = (s: State, today: string): string[] =>
     .filter(([, r]) => !r.done && r.due <= today)
     .sort((a, b) => a[1].due.localeCompare(b[1].due))
     .map(([id]) => id);
+
+/** Первая попытка AMC 10: ноябрь 2027. Точный день объявят позже, считаем до первого числа. */
+export const EXAM_DAY = '2027-11-01';
+export type Week = 'done' | 'missed' | 'now' | 'ahead';
+
+const monday = (day: string): string => {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  return addDays(day, -((new Date(y, m - 1, d).getDay() + 6) % 7));
+};
+
+/** Недели от начала занятий до экзамена. left считает и текущую неделю. */
+export function weeks(attempts: Attempt[], today: string): { list: Week[]; left: number } {
+  const active = new Set(attempts.map((a) => monday(dayOf(a.t))));
+  const now = monday(today);
+  let w = [...active, now].sort()[0]!;
+  const list: Week[] = [];
+  while (w < EXAM_DAY) {
+    list.push(active.has(w) ? 'done' : w < now ? 'missed' : w === now ? 'now' : 'ahead');
+    w = addDays(w, 7);
+  }
+  let left = 0;
+  for (let x = now; x < EXAM_DAY; x = addDays(x, 7)) left++;
+  return { list, left };
+}

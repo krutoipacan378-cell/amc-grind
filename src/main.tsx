@@ -1,13 +1,13 @@
 import '@fontsource-variable/stix-two-text/wght.css';
 import '@fontsource-variable/stix-two-text/wght-italic.css';
-import '@fontsource-variable/golos-text/index.css';
+import '@fontsource-variable/sofia-sans/wght.css';
+import '@fontsource-variable/sofia-sans-extra-condensed/wght.css';
 import 'katex/dist/katex.min.css';
 import '../design/tokens.css';
 import '../design/components.css';
-import './app.css';
-import { StrictMode, useEffect, useLayoutEffect } from 'react';
+import { StrictMode, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, Route, RouterProvider, createHashRouter, createRoutesFromElements, useLocation } from 'react-router-dom';
 import { useStore } from './lib/store.ts';
 import { MapPage } from './pages/Map.tsx';
 import { Mistakes, ReviewRun } from './pages/Mistakes.tsx';
@@ -22,12 +22,17 @@ function App() {
     if (theme === 'auto') delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = theme;
   }, [theme]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     // без скобок нельзя: в новых Chrome scrollTo возвращает Promise
     window.scrollTo(0, 0);
   }, [pathname]);
-  return (
-    <Routes>
+  return <Outlet />;
+}
+
+// Маршруты лежат в самом роутере: во вложенных <Routes> он теряет viewTransition
+const router = createHashRouter(
+  createRoutesFromElements(
+    <Route element={<App />}>
       <Route path="/" element={<Today />} />
       <Route path="/map" element={<MapPage />} />
       <Route path="/topic/:slug/:tab?/:n?" element={<TopicPage />} />
@@ -37,14 +42,12 @@ function App() {
       <Route path="/more" element={<More />} />
       <Route path="/glossary" element={<Glossary />} />
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
-  );
-}
+    </Route>,
+  ),
+);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <HashRouter>
-      <App />
-    </HashRouter>
+    <RouterProvider router={router} />
   </StrictMode>,
 );

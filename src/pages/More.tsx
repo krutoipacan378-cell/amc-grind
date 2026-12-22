@@ -1,20 +1,24 @@
 import { useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { GLOSSARY, type Term } from '../../content/glossary.ts';
-import { Icon, Shell, plural } from '../components/ui.tsx';
+import { Link, Shell, plural } from '../components/ui.tsx';
 import { dayOf, getState, parseState, update, useStore, type Settings, type State } from '../lib/store.ts';
 
 export function Train() {
   return (
-    <Shell title="Тренировка">
-      <h1 className="title">Тренировка</h1>
-      <section className="empty">
-        <h2 className="subtitle">Откроется, когда будут готовы все 4 блока</h2>
-        <p><strong>Mock Test.</strong> 25 задач, 75 минут, баллы как на экзамене.</p>
-        <p><strong>Speed Drill.</strong> Задачи #1–10 на время.</p>
-        <p><strong>Решать или пропустить.</strong> Когда пропуск выгоднее угадывания.</p>
-        <Link className="btn" to="/map">Пока решать по темам</Link>
-      </section>
+    <Shell title="Тренировка" head={<div><h1 className="h-xl">Тренировка</h1><p className="lead-line">Откроется, когда будут готовы все 4 блока.</p></div>}>
+      <div className="sheet mock">
+        <div className="stack stack--lg">
+          <section className="stack"><h2 className="h-lg" lang="en">Mock Test</h2><p>25 задач за 75 минут. Верный ответ 6 баллов, пропуск 1,5, ошибка 0. В конце балл и сравнение с порогом AIME.</p></section>
+          <section className="stack"><h2 className="h-lg" lang="en">Speed Drill</h2><p>Задачи #1–10 подряд, на каждую не больше трёх минут.</p></section>
+          <section className="stack"><h2 className="h-lg">Решать или пропустить</h2><p>Тренирует выбор: когда пропуск выгоднее угадывания.</p></section>
+          <div className="row"><Link className="btn" to="/map">Пока решать по темам</Link></div>
+        </div>
+        <ol className="form" aria-hidden="true">
+          {Array.from({ length: 25 }, (_, i) => (
+            <li key={i}><b>{i + 1}</b>{[...'ABCDE'].map((k) => <span key={k}>{k}</span>)}</li>
+          ))}
+        </ol>
+      </div>
     </Shell>
   );
 }
@@ -47,18 +51,20 @@ export function More() {
   };
 
   return (
-    <Shell title="Ещё" read>
-      <h1 className="title">Ещё</h1>
-      <Link className="sheet list-row" to="/glossary">
-        <span className="list-main"><b>Глоссарий</b><br /><span className="muted small">{plural(GLOSSARY.length, 'термин', 'термина', 'терминов')} из условий AMC, EN → RU</span></span>
-      </Link>
+    <Shell title="Ещё" head={<h1 className="h-xl">Ещё</h1>}>
+      <div className="sheet more">
+      <section className="stack">
+        <h2 className="h-lg">Глоссарий</h2>
+        <p>{plural(GLOSSARY.length, 'термин', 'термина', 'терминов')} из условий AMC с переводом на русский.</p>
+        <div className="row"><Link className="btn" to="/glossary">Открыть глоссарий</Link></div>
+      </section>
 
-      <section className="sheet stack">
-        <h2 className="subtitle">Прогресс</h2>
-        <p className="muted">Хранится только в этом браузере. Чтобы перенести на другое устройство, скачай файл здесь и загрузи там.</p>
+      <section className="stack">
+        <h2 className="h-lg">Прогресс</h2>
+        <p>Хранится только в этом браузере. Чтобы перенести на другое устройство, скачай файл здесь и загрузи там.</p>
         <div className="row">
           <button type="button" className="btn" onClick={save}>Скачать файл</button>
-          <button type="button" className="btn" onClick={() => file.current?.click()}>Загрузить из файла</button>
+          <button type="button" className="btn btn--line" onClick={() => file.current?.click()}>Загрузить из файла</button>
           <input
             ref={file} type="file" accept="application/json,.json" hidden
             onChange={(e) => {
@@ -68,36 +74,38 @@ export function More() {
             }}
           />
         </div>
-        <div role="status">{msg && <div className={msg.ok ? 'panel panel--ok' : 'panel panel--bad'}><p>{msg.text}</p></div>}</div>
+        <div role="status">{msg && <div className={msg.ok ? 'alert alert--ok' : 'alert'}><p>{msg.text}</p></div>}</div>
       </section>
 
-      <section className="sheet">
-        <h2 className="subtitle">Настройки</h2>
+      <section className="more-set">
+        <h2 className="h-lg">Настройки</h2>
         <div className="field-row">
           <span id="set-theme">Тема</span>
           <div className="segmented" role="group" aria-labelledby="set-theme">
             {([['auto', 'Системная'], ['light', 'Светлая'], ['dark', 'Тёмная']] as const).map(([k, label]) => (
-              <button key={k} type="button" className="btn" aria-pressed={s.settings.theme === k} onClick={() => set({ theme: k })}>{label}</button>
+              <button key={k} type="button" className="btn btn--line" aria-pressed={s.settings.theme === k} onClick={() => set({ theme: k })}>{label}</button>
             ))}
           </div>
         </div>
         <div className="field-row">
           <span id="set-auto">После верного ответа сразу открывать следующую задачу</span>
-          <button type="button" className="btn" aria-pressed={s.settings.autoNext} aria-labelledby="set-auto" onClick={() => set({ autoNext: !s.settings.autoNext })}>
+          <button type="button" className="btn btn--line" aria-pressed={s.settings.autoNext} aria-labelledby="set-auto" onClick={() => set({ autoNext: !s.settings.autoNext })}>
             {s.settings.autoNext ? 'Включено' : 'Выключено'}
           </button>
         </div>
       </section>
 
+      </div>
+
       <dialog ref={dialog} className="dialog" aria-labelledby="imp-t" onClose={() => setIncoming(null)}>
-        <div className="dialog-head"><h2 className="subtitle" id="imp-t">Заменить прогресс?</h2></div>
+        <h2 className="h-lg" id="imp-t">Заменить прогресс?</h2>
         {incoming && (
           <p>В файле {plural(incoming.attempts.length, 'ответ', 'ответа', 'ответов')}, сейчас в браузере {s.attempts.length}. Текущий прогресс будет заменён.</p>
         )}
         <div className="dialog-actions">
-          <button type="button" className="btn" onClick={() => dialog.current?.close()}>Отмена</button>
+          <button type="button" className="btn btn--line" onClick={() => dialog.current?.close()}>Отмена</button>
           <button
-            type="button" className="btn btn--primary"
+            type="button" className="btn"
             onClick={() => {
               if (incoming) update(() => incoming);
               setMsg({ ok: true, text: 'Прогресс загружен.' });
@@ -127,21 +135,26 @@ export function Glossary() {
     return GLOSSARY.filter((t) => `${t.en} ${t.ru}`.toLowerCase().replaceAll('ё', 'е').includes(k));
   }, [q]);
   return (
-    <Shell title="Глоссарий" read>
-      <header className="topbar">
-        <Link className="btn btn--quiet btn--icon" to="/more" aria-label="Назад"><Icon name="back" /></Link>
-        <h1 className="title">Глоссарий</h1>
-      </header>
-      <label>
-        <span className="sr-only">Поиск термина</span>
-        <input className="field" type="search" placeholder="Найти: divisor или делитель" value={q} onChange={(e) => setQ(e.target.value)} />
-      </label>
+    <Shell
+      title="Глоссарий"
+      head={
+        <>
+          <h1 className="h-xl">Глоссарий</h1>
+          <label className="search">
+            <span className="sr-only">Поиск термина</span>
+            <input className="field" type="search" placeholder="Найти: divisor или делитель" value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+        </>
+      }
+    >
+      <div className="sheet gloss-sheet">
       {found.length === 0 && <p className="muted" role="status">Такого термина нет. Попробуй начало слова.</p>}
       {GROUPS.map(([b, name]) => {
         const rows = found.filter((t) => t.block === b);
         return rows.length > 0 && (
-          <section key={b} className="sheet">
-            <h2 className="subtitle">{name}</h2>
+          <section key={b} className="gloss-group" data-block={b === 'gen' ? undefined : b}>
+            <h2 className="h-lg">{name}</h2>
+            <div className="gloss-list">
             {rows.map((t) => (
               <dl key={t.en} className="gloss">
                 <dt lang="en">{t.en}</dt>
@@ -149,9 +162,11 @@ export function Glossary() {
                 {t.note && <dd>{t.note}</dd>}
               </dl>
             ))}
+            </div>
           </section>
         );
       })}
+      </div>
     </Shell>
   );
 }
