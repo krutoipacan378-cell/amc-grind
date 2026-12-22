@@ -14,7 +14,8 @@ const PUNCT = /^[.,;:!?)»]+/;
 
 /** Строка с $формулами$ и **жирным**. */
 export function Inline({ text }: { text: string }) {
-  const parts = text.split(/(\$[^$]+\$|\*\*.+?\*\*)/g);
+  // Пара координат не рвётся после запятой
+  const parts = text.replace(/\((-?\d+), (-?\d+)\)/g, '($1,\u00a0$2)').split(/(\$[^$]+\$|\*\*.+?\*\*)/g);
   return (
     <>
       {parts.map((p, i): ReactNode => {

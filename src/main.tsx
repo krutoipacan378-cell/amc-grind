@@ -7,7 +7,7 @@ import '../design/tokens.css';
 import '../design/components.css';
 import { StrictMode, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Navigate, Outlet, Route, RouterProvider, createHashRouter, createRoutesFromElements, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, Route, RouterProvider, createHashRouter, ScrollRestoration, createRoutesFromElements } from 'react-router-dom';
 import { useStore } from './lib/store.ts';
 import { MapPage } from './pages/Map.tsx';
 import { Mistakes, ReviewRun } from './pages/Mistakes.tsx';
@@ -17,16 +17,12 @@ import { TopicPage } from './pages/Topic.tsx';
 
 function App() {
   const { theme } = useStore().settings;
-  const { pathname } = useLocation();
   useLayoutEffect(() => {
     if (theme === 'auto') delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = theme;
   }, [theme]);
-  useLayoutEffect(() => {
-    // без скобок нельзя: в новых Chrome scrollTo возвращает Promise
-    window.scrollTo(0, 0);
-  }, [pathname]);
-  return <Outlet />;
+  // Новый экран открывается сверху, «назад» возвращает на прежнее место
+  return <><Outlet /><ScrollRestoration getKey={(l) => (l.key === 'default' ? l.pathname : l.key)} /></>;
 }
 
 // Маршруты лежат в самом роутере: во вложенных <Routes> он теряет viewTransition

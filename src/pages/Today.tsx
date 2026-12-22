@@ -139,7 +139,7 @@ export function Today() {
           {topic ? <TodayHead s={s} topic={topic} /> : (
             <div>
               <h1 className="h-xl">Все готовые темы пройдены</h1>
-              <p className="lead-line">Новые темы появятся на карте. Пока можно повторить ошибки.</p>
+              <p className="lead-line">Новые темы появятся на карте.{due.length > 0 && ' Пока можно повторить ошибки.'}</p>
             </div>
           )}
           <Streak s={s} />

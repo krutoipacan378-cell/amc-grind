@@ -46,6 +46,7 @@ export function More() {
       /* не JSON */
     }
     if (!parsed) return setMsg({ ok: false, text: 'Это не файл прогресса AMC Grind. Текущий прогресс не изменён.' });
+    setMsg(null);
     setIncoming(parsed);
     dialog.current?.showModal();
   };
@@ -102,6 +103,7 @@ export function More() {
         {incoming && (
           <p>В файле {plural(incoming.attempts.length, 'ответ', 'ответа', 'ответов')}, сейчас в браузере {s.attempts.length}. Текущий прогресс будет заменён.</p>
         )}
+        <button type="button" className="link" onClick={save}>Сначала скачать текущий прогресс</button>
         <div className="dialog-actions">
           <button type="button" className="btn btn--line" onClick={() => dialog.current?.close()}>Отмена</button>
           <button

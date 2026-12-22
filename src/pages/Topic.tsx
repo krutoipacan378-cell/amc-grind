@@ -233,6 +233,7 @@ function SummaryTab({ slug, data }: { slug: string; data: TopicContent }) {
   const left = count('new');
   const weak = list.map((p, i) => ({ p, i, st: status[i]! })).filter((x) => x.st === 'solved' || x.st === 'failed');
   const next = TOPICS.slice(TOPICS.findIndex((t) => t.slug === slug) + 1).find((t) => isReady(t.slug));
+  const perfect = !left && !weak.length;
   if (left === list.length) {
     return (
       <div className="stack">
@@ -247,14 +248,15 @@ function SummaryTab({ slug, data }: { slug: string; data: TopicContent }) {
       <div className="result">
         <p className="result-num"><Count to={mastery(s, slug, list)} />%</p>
         <div className="stack">
-          <h2 className="h-lg">Освоено</h2>
+          <h2 className="h-lg">{perfect ? 'Вся тема решена чисто' : 'Освоено'}</h2>
           <div className="result-ovals"><Ovals items={status} /></div>
-          <p>Решено чисто <b>{count('clean')}</b> из {list.length}, с ошибкой или подсказкой <b>{count('solved')}</b>, не решено <b>{count('failed')}</b>.</p>
+          <p>Решено чисто <b>{count('clean')}</b> из {list.length}{count('solved') > 0 && <>, с ошибкой или подсказкой <b>{count('solved')}</b></>}{count('failed') > 0 && <>, не решено <b>{count('failed')}</b></>}.</p>
+          {perfect && mastery(s, slug, list) < 100 && <p className="muted">До 100% осталось открыть конспект и приёмы.</p>}
         </div>
       </div>
-      <section className="stack">
+      {!perfect && <section className="stack">
         <h2 className="h-md">Слабые места</h2>
-        {weak.length === 0 && <p>{left ? 'Пока нет: всё решённое вышло с первой попытки.' : 'Нет: вся тема решена с первой попытки.'}</p>}
+        {weak.length === 0 && <p>Пока нет: всё решённое вышло с первой попытки.</p>}
         {weak.length > 0 && (
           <>
             <ul className="weak">
@@ -272,7 +274,7 @@ function SummaryTab({ slug, data }: { slug: string; data: TopicContent }) {
             <p className="muted">Эти задачи придут на повторение в разделе «Ошибки».</p>
           </>
         )}
-      </section>
+      </section>}
       <div className="row">
         {left > 0 ? (
           <Link className="btn" to={`/topic/${slug}/practice/${status.indexOf('new') + 1}`}>Решить оставшиеся: {left}</Link>

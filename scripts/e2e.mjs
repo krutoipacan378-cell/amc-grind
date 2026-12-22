@@ -14,6 +14,7 @@ const content = loadContent();
 const browser = await puppeteer.launch({ executablePath, headless: true });
 const ctx = await browser.createBrowserContext();
 const page = await ctx.newPage();
+page.setDefaultTimeout(8000);
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => ['error', 'warn'].includes(m.type()) && errors.push(m.text()));
@@ -111,12 +112,52 @@ await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerd
 await new Promise((r) => setTimeout(r, 2800));
 assert.match(await page.url(), /practice\/2$/, 'автопереход не отменился');
 
+// «Назад» в браузере возвращает на прежнее место карты
+await go('/map');
+await page.evaluate(() => window.scrollTo(0, 400)); await tick();
+await page.evaluate(() => document.querySelectorAll('a.topic')[6].click());
+await page.waitForFunction(() => location.hash.startsWith('#/topic/') && scrollY === 0);
+await new Promise((r) => setTimeout(r, 500));
+await page.goBack();
+await page.waitForFunction(() => location.hash === '#/map' && scrollY === 400);
+
 // 5. Чертёж закрыт, пока не нажата кнопка
 await go(`/topic/${slug}/practice/5`);
 assert.equal(await page.$('.figure-body'), null);
 await click('Открыть чертёж');
 await tick();
 assert.ok(await page.$('.figure-body svg'));
+
+// Черновик: страницы пишутся отдельно, переживают уход с задачи и не мешают ответу
+await size(1440, 900); // смена телефона на компьютер перезагружает страницу
+await page.waitForSelector('main > *');
+await go(`/topic/${slug}/practice/3`);
+await page.waitForSelector('.scratch svg');
+const strokes = () => page.$$eval('.scratch path', (e) => e.length - 1);
+const draw = async (dy) => {
+  const b = await page.$eval('.scratch svg', (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y]; });
+  await page.mouse.move(b[0] + 80, b[1] + dy); await page.mouse.down();
+  await page.mouse.move(b[0] + 220, b[1] + dy + 30, { steps: 6 }); await page.mouse.up(); await tick();
+};
+await draw(40); await draw(80);
+assert.equal(await strokes(), 2);
+await click('Новая страница'); await tick();
+assert.equal(await strokes(), 0, 'новая страница не пустая');
+await draw(40);
+await click('1'); await tick();
+assert.equal(await strokes(), 2, 'первая страница потерялась');
+await click('Убрать штрих'); await tick();
+assert.equal(await strokes(), 1);
+await draw(120);
+await page.keyboard.down('Control'); await page.keyboard.press('KeyZ'); await page.keyboard.up('Control'); await tick();
+assert.equal(await strokes(), 1, 'Ctrl+Z не убрал штрих');
+await go('/map'); await go(`/topic/${slug}/practice/3`);
+assert.equal(await strokes(), 1, 'черновик не пережил уход с задачи');
+await click('2'); await tick(); await click('Стереть страницу'); await tick(); await click('Убрать страницу'); await tick();
+assert.equal(await page.$$eval('.scratch-pages button', (e) => e.length), 1, 'лишняя страница не убралась');
+await size(375);
+await page.waitForSelector('main > *');
+await tick();
 
 // 6. Завтра ошибки приходят на повторение
 await page.evaluate(() => {

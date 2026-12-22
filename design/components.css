@@ -51,7 +51,7 @@ h1:focus, h2:focus { outline: none; }
   display: flex; align-items: center; gap: var(--s-6);
   max-width: var(--w-page); min-height: 68px; margin-inline: auto; padding-inline: var(--gutter);
 }
-.brand { font: 800 2rem/1 var(--font-head); color: inherit; text-decoration: none; white-space: nowrap; }
+.brand { display: inline-flex; align-items: center; min-height: var(--tap); font: 800 2rem/1 var(--font-head); color: inherit; text-decoration: none; white-space: nowrap; }
 .nav { display: flex; gap: var(--s-1); margin-left: calc(-1 * var(--s-3)); }
 .nav-link {
   display: flex; align-items: center; gap: var(--s-2); min-height: var(--tap); padding-inline: var(--s-3);
@@ -84,15 +84,16 @@ h1:focus, h2:focus { outline: none; }
   display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s-5) var(--s-7);
   max-width: var(--w-page); margin-inline: auto; padding: 2rem var(--gutter) calc(var(--lap) + 2.25rem);
 }
-.band-head > :first-child { flex: 1 1 24rem; min-width: 0; }
+.band-head > :first-child { flex: 1 1 18rem; min-width: 0; }
 .band-head h1 { font-size: var(--fh-hero); line-height: .86; }
 .band .lead-line, .band .lead-line i, .band .muted { color: inherit; }
 .band .lead-line { margin-top: var(--s-4); }
 .band .btn { flex: none; background: var(--on-band); border-color: var(--on-band); color: var(--band); }
 .band .btn:hover { background: transparent; color: var(--on-band); }
 .band .oval { stroke: var(--on-band); }
-.band .oval path { stroke: #25272c; }
-.band .oval:not([data-mark="open"]) ellipse { fill: var(--on-band); }
+/* На краске карандаш белый: тёмный грифель на ней терялся, и пропуск был заметнее дела */
+.band .oval path { stroke: var(--on-band); }
+.band .oval[data-mark="failed"] ellipse { fill: var(--on-band); }
 .band .oval .oval-x { stroke: #cf1226; }
 .band .oval[data-mark="current"] ellipse { fill: none; stroke: var(--on-band); stroke-width: 3.4; }
 .band .lead-line .oval { width: 30px; }
@@ -217,7 +218,7 @@ h1:focus, h2:focus { outline: none; }
 .choices--rows { grid-template-columns: minmax(0, 1fr); }
 .choices--rows .choice { flex-direction: row; gap: var(--s-4); min-height: 54px; padding: var(--s-2); text-align: left; }
 .choices--rows .choice-value { display: block; }
-.choices--rows .choice[data-out]::after { left: 3%; width: 70%; transform: rotate(-1deg); }
+.choices--rows .choice[data-out]::after { left: -3px; }
 
 /* ---------- 6. Экран задачи ---------- */
 .work { flex: 1; display: flex; flex-direction: column; gap: var(--s-5); min-width: 0; }
@@ -271,6 +272,7 @@ h1:focus, h2:focus { outline: none; }
   .dock .choice-value { font-size: 1.5rem; }
   .dock .choices--rows .choice-value { font-size: 1.25rem; }
   .dock .choice[data-out]::after { left: 1rem; width: 9.5rem; transform: rotate(-2deg); }
+  .dock .choices--rows .choice[data-out]::after { left: calc(var(--s-5) - 11px); width: 76px; transform: rotate(-42deg); }
   .dock-actions { flex-direction: column-reverse; padding-inline: var(--s-4); }
   .dock--rows .dock-actions { position: static; padding-block: 0; }
   .btn--grow { flex: none; }
@@ -293,11 +295,19 @@ h1:focus, h2:focus { outline: none; }
 /* Черновик: свободное место буклета, как на настоящем экзамене */
 .scratch { display: none; }
 @media (min-width: 900px) {
-  .scratch { position: relative; display: block; flex: 1; min-height: 15rem; margin: 0 -3rem; border-top: 1px solid var(--rule); color: var(--lead-2); }
+  .scratch { position: relative; display: block; flex: 1 0 18rem; margin: 0 -3rem; border-top: 1px solid var(--rule); }
   .scratch svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
   .scratch path { fill: none; stroke: var(--lead); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-  .scratch-bar { position: absolute; left: 3rem; bottom: .5rem; display: flex; align-items: center; gap: var(--s-5); min-height: var(--tap); pointer-events: none; }
+  .scratch-bar { position: absolute; inset: .625rem 1rem auto 3rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-5); pointer-events: none; }
   .scratch-bar button { pointer-events: auto; }
+  .scratch-name { font: 800 1.5rem/1 var(--font-head); color: var(--form); }
+  .scratch-pages { display: flex; margin-left: auto; border: var(--bw) solid var(--form); background: var(--sheet); pointer-events: auto; }
+  .scratch-pages button { min-width: 44px; min-height: 44px; padding: 0 var(--s-3); border: 0; background: none; color: var(--form); font: 700 1.375rem/1 var(--font-head); }
+  .scratch-pages button + button { border-left: 1px solid var(--rule); }
+  .scratch-pages button:hover { background: var(--form-mid); }
+  .scratch-pages button[aria-current] { background: var(--lead); color: var(--on-lead); }
+  .scratch-pages button:focus-visible { outline-offset: -4px; }
+  .scratch-pages button[aria-current]:focus-visible { outline-color: var(--on-lead); }
 }
 
 /* Кнопка «Следующая задача» показывает, сколько осталось до автоперехода */
@@ -358,7 +368,7 @@ h1:focus, h2:focus { outline: none; }
 .tab:hover { background: rgb(255 255 255 / .3); }
 .tab:focus-visible { outline-color: var(--on-band); }
 .tab[aria-current="page"] { background: var(--sheet); color: var(--lead); font-weight: 800; }
-.folder > .sheet { border-top-color: var(--sheet); }
+.folder > .sheet { border-top: 0; }
 @media (max-width: 599px) {
   .app:has(.folder) { --lap: 46px; }
   .tabs { gap: 3px; margin-inline: calc(-1 * var(--gutter) + 6px); }
@@ -420,6 +430,7 @@ h1:focus, h2:focus { outline: none; }
 .trick .example { padding: var(--s-4) 1.25rem; background: var(--form-soft); }
 @media (min-width: 900px) { .trick { grid-template-columns: minmax(0, 22rem) minmax(0, var(--w-read)); } }
 
+.h-lg + .muted { margin-top: var(--s-2); }
 .strip { counter-reset: none; border-top: var(--bw) solid var(--form); }
 .strip-row { display: grid; grid-template-columns: 3.25rem 3rem minmax(0, 1fr) 7rem 9rem; align-items: center; gap: 0 var(--s-5); min-height: 68px; padding: var(--s-1) var(--s-4); color: var(--lead); text-decoration: none; }
 .strip li:nth-child(odd) { background: var(--form-soft); }
@@ -431,7 +442,7 @@ h1:focus, h2:focus { outline: none; }
 .opening .katex-html { white-space: nowrap; }
 .strip-level { font-weight: 600; }
 .strip-status { color: var(--lead-2); text-align: right; }
-@media (max-width: 759px) {
+@media (max-width: 899px) {
   .strip { margin-inline: calc(-1 * var(--gutter)); }
   .strip-row { grid-template-columns: 1.75rem 2.25rem minmax(0, 1fr) auto; gap: 0 var(--s-3); min-height: 64px; padding: var(--s-2) var(--gutter); }
   .strip-n { font-size: 2.25rem; }
@@ -446,8 +457,8 @@ h1:focus, h2:focus { outline: none; }
 .result-ovals .oval { width: 46px; }
 @media (min-width: 700px) { .result { grid-template-columns: auto minmax(0, 1fr); gap: 3.5rem; } }
 .weak { display: grid; }
-.weak li { display: grid; gap: var(--s-2) var(--s-6); padding-block: var(--s-4); border-top: 1px solid var(--rule); }
-.weak a { display: flex; align-items: center; gap: var(--s-3); min-height: 32px; font-weight: 600; }
+.weak li { display: grid; align-items: center; gap: 0 var(--s-6); padding-block: var(--s-3); border-top: 1px solid var(--rule); }
+.weak a { display: flex; align-items: center; gap: var(--s-3); min-height: var(--tap); font-weight: 600; }
 .weak a .oval { width: 28px; }
 @media (min-width: 900px) { .weak li { grid-template-columns: 17rem minmax(0, var(--w-read)); } }
 
@@ -492,12 +503,14 @@ h1:focus, h2:focus { outline: none; }
 .day[data-today] .oval ellipse { stroke-width: 3; }
 .band .days b { color: inherit; }
 .band .streak .small { display: none; }
-@media (max-width: 599px) {
-  .streak { width: 100%; }
-  .band-head { padding-top: 1.25rem; padding-bottom: calc(var(--lap) + 1.5rem); }
+@media (max-width: 699px) {
+  .streak { width: 100%; max-width: 26rem; }
   .band .streak { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--s-4); }
   .band .streak h2 { max-width: 4.5rem; font-size: 1.375rem; }
   .band .streak :is(.small, b, .day:nth-of-type(-n + 7)) { display: none; }
+}
+@media (max-width: 599px) {
+  .band-head { padding-top: 1.25rem; padding-bottom: calc(var(--lap) + 1.5rem); }
 }
 
 .program .between { padding-bottom: var(--s-3); }
@@ -543,6 +556,7 @@ details[open] > summary .chev { transform: rotate(180deg); }
 .topic .ovals { flex: none; flex-wrap: nowrap; gap: 1px; }
 .topic .oval { width: 20px; }
 .topic-name { font: 600 1.3125rem/1.02 var(--font-head); text-wrap: balance; }
+@media (max-width: 359px) { .topic { grid-template-columns: 1.5rem minmax(0, 1fr); row-gap: 4px; } .topic .ovals { grid-column: 2; } .level span { display: none; } .formula > .example { padding-inline: .5rem; } }
 a.topic:hover { background: var(--form-mid); }
 a.topic:hover .topic-name { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em; }
 a.topic:focus-visible { outline-offset: -3px; }
@@ -618,4 +632,14 @@ a.topic:focus-visible { outline-offset: -3px; }
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
 
 @media print { :root, :root[data-theme] { color-scheme: light; } }
-@media print { .band, .dock, .tabs, .contents, .notes-end .row { display: none; } .sheet { border: 0; } }
+@media print {
+  .band-row, .track, .band .lead-line, .band .streak, .band .btn, .dock, .tabs, .contents, .notes-end { display: none; }
+  html, body, .app, .band { background: #fff; color: #000; }
+  .band-head { padding: 0 0 1rem; }
+  .band-head h1 { font-size: 2.5rem; }
+  .main--lap > :nth-child(1) { margin-top: 0; }
+  .sheet { border: 0; padding: 0; }
+  .main { padding: 0; }
+  .notes :is(h2, p:has(+ .formula)) { break-after: avoid; }
+  .formula, .trick { break-inside: avoid; }
+}

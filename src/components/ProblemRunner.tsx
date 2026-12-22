@@ -173,7 +173,7 @@ export function ProblemRunner({ problem, mode, nextLabel, last, num, initial, on
             )
           )}
         </section>
-        <Scratch />
+        <Scratch id={problem.id} reading={locked} />
       </div>
 
       <div ref={dock} className={needRows(problem.options) ? 'dock dock--rows' : 'dock'}>
