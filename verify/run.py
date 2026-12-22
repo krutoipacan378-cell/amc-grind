@@ -54,6 +54,12 @@ for slug, topic in content.items():
         nums = [v for v in opts.values() if not isinstance(v, str)]
         if len(nums) == 5 and any(sp.N(a) >= sp.N(b) for a, b in zip(nums, nums[1:])):
             errors.append(f"{pid}: варианты не по возрастанию или повторяются")
+        # «Это $выражение$» в объяснении ошибки должно давать именно этот вариант
+        for o in p["options"]:
+            m = re.match(r"Это (\$[^$]+\$)", o.get("mistake") or "")
+            v = parse_option(m.group(1)) if m else ""
+            if not isinstance(v, str) and not same(v, opts[o["key"]]):
+                errors.append(f"{pid} {o['key']}: в объяснении {v}, вариант {opts[o['key']]}")
         bare = next(o["text"] for o in p["options"] if o["key"] == p["answer"]).strip("$ ")
         if bare.split("$")[0] not in p["solution"]:
             errors.append(f"{pid}: в решении нет ответа «{bare}»")

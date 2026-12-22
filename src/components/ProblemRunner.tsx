@@ -135,7 +135,7 @@ export function ProblemRunner({ problem, mode, nextLabel, last, onNext }: Props)
         <Prose src={problem.statement} lang="en" />
         {problem.figure && <FigureToggle src={problem.figure} />}
         {!hint && !wrong.length && !locked && (
-          <button type="button" className="btn btn--quiet" onClick={() => setHint(true)}><Icon name="hint" />Подсказка{!repeat && <span className="small">(задача уйдёт на повторение)</span>}</button>
+          <button type="button" className="btn btn--quiet" onClick={() => setHint(true)}><Icon name="hint" />Подсказка{!repeat && <span className="small" style={{ textAlign: "left" }}>(задача уйдёт на повторение)</span>}</button>
         )}
       </article>
 

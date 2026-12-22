@@ -25,6 +25,10 @@ def _conv(s):
             a, i = _group(s, i + m.end())
             b, i = _group(s, i)
             out += f"(({_conv(a)})/({_conv(b)}))"
+        elif re.match(r"\\[dt]?binom", s[i:]):
+            a, i = _group(s, i + s[i:].index("binom") + 5)
+            b, i = _group(s, i)
+            out += f"binomial({_conv(a)},{_conv(b)})"
         elif s.startswith(r"\sqrt", i):
             i += 5
             n = "2"
@@ -53,7 +57,9 @@ def parse_option(text):
     t = t.replace(r"\%", "").replace(r"^\circ", "").replace(r"^{\circ}", "")
     t = re.sub(r"\\text\{[^}]*\}", "", t)
     e = _conv(t).strip()
-    if "\\" in e or re.search(r"[a-zA-Z]", re.sub(r"Rational|pi", "", e)):
+    e = re.sub(r"(\d+)!", r"factorial(\1)", e)
+    e = e.replace(":", "/")
+    if "\\" in e or "=" in e or re.search(r"[a-zA-Z]", re.sub(r"Rational|pi|binomial|factorial", "", e)):
         return s
     e = re.sub(r"(?<=[\d)])\s*(?=\()", "*", e)
     return sp.sympify(e, locals={"Rational": sp.Rational, "pi": sp.pi}, rational=True)

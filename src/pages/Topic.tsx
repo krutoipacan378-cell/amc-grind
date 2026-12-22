@@ -29,7 +29,9 @@ function Topic({ slug, tab, n }: { slug: string; tab: Tab; n?: number }) {
   const block = BLOCKS.find((b) => b.id === meta.block)!;
   const { data, error } = useTopic(slug);
 
-  useEffect(() => update((s) => (s.last === slug ? s : { ...s, last: slug })), [slug]);
+  // «Сегодня» ведёт в тему, где решают задачи, а не туда, куда просто заглянули
+  const solving = tab === 'practice' && !!n;
+  useEffect(() => { if (solving) update((s) => (s.last === slug ? s : { ...s, last: slug })); }, [slug, solving]);
   useEffect(() => {
     if (data && (tab === 'notes' || tab === 'tricks')) {
       update((s) => (s.read[slug]?.[tab] ? s : { ...s, read: { ...s.read, [slug]: { ...s.read[slug], [tab]: true } } }));

@@ -54,7 +54,7 @@ function parse(src: string): Block[] {
 }
 
 const drawing = (b: Block | undefined) =>
-  b?.t === 'fig' ? <Figure src={b.src} title="Схема к примеру" /> : b?.t === 'line' ? <NumberLine src={b.src} /> : null;
+  b?.t === 'fig' ? <Figure src={b.src} title="Схема" /> : b?.t === 'line' ? <NumberLine src={b.src} /> : null;
 
 /** Текст задачи, решения, подсказки. */
 export const Prose = memo(function Prose({ src, lang }: { src: string; lang?: string }) {

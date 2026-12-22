@@ -18,39 +18,6 @@ export function MapPage() {
   return (
     <Shell title="Карта">
       <h1 className="title">Карта программы</h1>
-      <div className="overview">
-        <section className="sheet stack">
-          <div>
-            <h2 className="subtitle">Точность по номерам</h2>
-            <p className="muted small">Доля задач, решённых с первой попытки и без подсказки</p>
-          </div>
-          <div className="bars">
-            {accuracy(s.attempts).map((r) => (
-              <div key={r.key} className="bar">
-                <span>#{r.key}</span>
-                <span className="bar-track"><span className="bar-fill" style={{ ['--v' as string]: r.pct ?? 0 }} /></span>
-                <b>{r.pct === null ? '–' : `${r.pct}%`}</b>
-                <small>{r.total ? `${r.ok} из ${r.total}` : 'ещё не решал'}</small>
-              </div>
-            ))}
-          </div>
-        </section>
-        <Streak s={s} />
-      </div>
-      <section className="stack">
-        <dl className="stats">
-          <div className="stat"><dt>Программа освоена</dt><dd>{avg(core)}%</dd></div>
-          <div className="stat"><dt>Освоено тем</dt><dd>{core.filter((t) => pct[t.slug]! >= 80).length} <small>из {core.length}</small></dd></div>
-          <div className="stat"><dt>Решено чисто</dt><dd>{all.filter((x) => x === 'clean').length} <small>из {all.length}</small></dd></div>
-        </dl>
-        <p className="muted small">Освоенной считается тема от 80%. Чисто решённая задача идёт целиком, с ошибкой или подсказкой наполовину. Две темы для AMC 12 в счёт не входят.</p>
-        <ul className="legend legend--wide" data-block="cp">
-          <li><span className="dot" data-state="clean" />чисто</li>
-          <li><span className="dot" data-state="helped" />с ошибкой или подсказкой</li>
-          <li><span className="dot" data-state="failed" />не решена</li>
-          <li><span className="dot" />впереди</li>
-        </ul>
-      </section>
       <div className="map">
         {BLOCKS.map((b) => (
           <details key={b.id} className="block" data-block={blockAttr[b.id]} open={wide || b.id === lastBlock}>
@@ -76,6 +43,39 @@ export function MapPage() {
             })}
           </details>
         ))}
+      </div>
+      <section className="stack">
+        <dl className="stats">
+          <div className="stat"><dt>Программа освоена</dt><dd>{avg(core)}%</dd></div>
+          <div className="stat"><dt>Освоено тем</dt><dd>{core.filter((t) => pct[t.slug]! >= 80).length} <small>из {core.length}</small></dd></div>
+          <div className="stat"><dt>Решено чисто</dt><dd>{all.filter((x) => x === 'clean').length} <small>из {all.length}</small></dd></div>
+        </dl>
+        <p className="muted small">Освоенной считается тема от 80%. Чисто решённая задача идёт целиком, с ошибкой или подсказкой наполовину. Две темы для AMC 12 в счёт не входят.</p>
+        <ul className="legend legend--wide" data-block="cp">
+          <li><span className="dot" data-state="clean" />чисто</li>
+          <li><span className="dot" data-state="helped" />с ошибкой или подсказкой</li>
+          <li><span className="dot" data-state="failed" />не решена</li>
+          <li><span className="dot" />впереди</li>
+        </ul>
+      </section>
+      <div className="overview">
+        <section className="sheet stack">
+          <div>
+            <h2 className="subtitle">Точность по номерам</h2>
+            <p className="muted small">Доля задач, решённых с первой попытки и без подсказки</p>
+          </div>
+          <div className="bars">
+            {accuracy(s.attempts).map((r) => (
+              <div key={r.key} className="bar">
+                <span>#{r.key}</span>
+                <span className="bar-track"><span className="bar-fill" style={{ ['--v' as string]: r.pct ?? 0 }} /></span>
+                <b>{r.pct === null ? '–' : `${r.pct}%`}</b>
+                <small>{r.total ? `${r.ok} из ${r.total}` : 'ещё не решал'}</small>
+              </div>
+            ))}
+          </div>
+        </section>
+        <Streak s={s} />
       </div>
     </Shell>
   );

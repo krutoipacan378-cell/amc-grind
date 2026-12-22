@@ -44,7 +44,7 @@ export function Today() {
   const due = dueReviews(s, dayOf(Date.now())).filter(exists);
   const list = topic ? problemsOf(topic.slug) : [];
   const n = topic ? list.findIndex((p) => statusOf(s, p.id) === 'new') + 1 : 0;
-  const started = n > 1;
+  const started = list.some((p) => statusOf(s, p.id) !== 'new');
   return (
     <Shell title="Сегодня">
       <h1 className="title">Сегодня</h1>

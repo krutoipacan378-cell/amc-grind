@@ -1,4 +1,4 @@
-// Сквозная проверка в настоящем Chrome: node scripts/e2e.mjs [url] [папка для скриншотов]
+// Сквозная проверка в настоящем Chrome: node scripts/e2e.mjs [url] [папка для скриншотов] [какие экраны, regex]
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,6 +7,7 @@ import { loadContent } from './load-content.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5180/';
 const shots = process.argv[3];
+const only = new RegExp(process.argv[4] ?? '.');
 if (shots) mkdirSync(shots, { recursive: true });
 const executablePath = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const content = loadContent();
@@ -34,10 +35,6 @@ const click = (label) => page.evaluate((l) => {
 }, label);
 const tick = () => new Promise((r) => setTimeout(r, 120));
 const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('amc-grind')));
-const noScroll = async (where) => {
-  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  assert.ok(over <= 0, `${where}: горизонтальная прокрутка ${over}px`);
-};
 
 const slug = 'cp-sum-product';
 const ps = content[slug].problems;
@@ -141,25 +138,42 @@ const routes = ['/', '/map', '/train', '/mistakes', '/more', '/glossary',
     ...['notes', 'tricks', 'practice', 'summary'].map((x) => `/topic/${s}/${x}`),
     ...c.problems.map((_, i) => `/topic/${s}/practice/${i + 1}`),
   ])];
-for (const [w, dark] of [[320, false], [375, true], [375, false], [768, false], [1440, true], [1440, false]]) {
-  await size(w, w > 700 ? 900 : 812);
-  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }]);
+// Шесть размеров идут одновременно, каждый в своей вкладке; замечания собираются все сразу
+const problems = [];
+const check = async (w, dark) => {
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(String(e)));
+  p.on('console', (m) => ['error', 'warn'].includes(m.type()) && errors.push(m.text()));
+  await p.setViewport({ width: w, height: w > 700 ? 900 : 812, isMobile: w < 600, hasTouch: w < 600 });
+  await p.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }]);
   for (const r of routes) {
-    await go(r);
+    await p.goto(`${url}#${r}`);
+    await p.waitForSelector('main > *');
+    await p.evaluate(() => document.fonts.ready);
+    await new Promise((f) => setTimeout(f, 80));
     if (/practice\/\d/.test(r)) {
-      const f = await page.$('.figure-toggle');
-      if (f) await f.evaluate((b) => b.click());
-      await tick();
+      const f = await p.$('.figure-toggle');
+      if (f) { await f.evaluate((b) => b.click()); await tick(); }
     }
-    await noScroll(`${r} @${w}`);
-    assert.equal(await page.$('.katex-error'), null, `${r}: ошибка KaTeX`);
-    const cut = await page.$$eval('.formula-main, .formula-plain, .choice-value', (els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.slice(0, 40)));
-    assert.deepEqual(cut, [], `${r} @${w}: формула не помещается`);
-    const small = await page.$$eval('main button, main a.btn, .nav a', (els) => els.filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => e.textContent));
-    assert.deepEqual(small.filter((x) => x !== 'AMC Grind'), [], `${r} @${w}: мелкая кнопка`);
-    await shot(`${w}${dark ? 'd' : ''}${r.replaceAll('/', '_')}`);
+    const bad = await p.evaluate(() => {
+      const all = (sel) => [...document.querySelectorAll(sel)];
+      const root = document.documentElement;
+      return [
+        root.scrollWidth > root.clientWidth && `горизонтальная прокрутка ${root.scrollWidth - root.clientWidth}px`,
+        document.querySelector('.katex-error') && 'ошибка KaTeX',
+        ...all('.formula-main, .formula-plain, .choice-value').filter((e) => e.scrollWidth > e.clientWidth + 1)
+          .map((e) => `формула шире на ${e.scrollWidth - e.clientWidth}px: ${e.textContent.slice(0, 40)}`),
+        ...all('main button, main a.btn, .nav a').filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5 && e.textContent !== 'AMC Grind')
+          .map((e) => `мелкая кнопка: ${e.textContent}`),
+      ].filter(Boolean);
+    });
+    problems.push(...bad.map((b) => `${r} @${w}: ${b}`));
+    if (shots && only.test(`${w}${dark ? 'd' : ''}${r}`)) await p.screenshot({ path: join(shots, `${w}${dark ? 'd' : ''}${r.replaceAll('/', '_')}.png`), fullPage: true });
   }
-}
+  await p.close();
+};
+await Promise.all([[320, false], [375, true], [375, false], [768, false], [1440, true], [1440, false]].map((a) => check(...a)));
+if (problems.length) { console.error(problems.join('\n')); await browser.close(); process.exit(1); }
 assert.deepEqual(errors, [], 'ошибки в консоли');
 await browser.close();
 console.log(`Сквозная проверка пройдена: экранов ${routes.length}, размеров 6`);
