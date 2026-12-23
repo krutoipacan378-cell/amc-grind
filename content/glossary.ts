@@ -75,6 +75,10 @@ export const GLOSSARY: Term[] = [
   ...g('al', [
     ['root, solution', 'корень, решение'],
     ['quadratic', 'квадратный'],
+    ['linear function', 'линейная функция', 'f(x) = kx + b'],
+    ['increasing, decreasing', 'возрастающий, убывающий'],
+    ['degree, leading coefficient', 'степень многочлена, старший коэффициент', '5x³ − x: степень 3, коэффициент 5'],
+    ['floor, greatest integer', 'целая часть числа', 'floor of −2.3 это −3'],
     ['coefficient', 'коэффициент'],
     ['polynomial', 'многочлен'],
     ['absolute value', 'модуль'],

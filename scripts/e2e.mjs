@@ -218,7 +218,7 @@ const check = async (w, dark) => {
       return [
         root.scrollWidth > root.clientWidth && `горизонтальная прокрутка ${root.scrollWidth - root.clientWidth}px`,
         document.querySelector('.katex-error') && 'ошибка KaTeX',
-        ...all('.formula-main, .formula-plain, .choice-value').filter((e) => e.scrollWidth > e.clientWidth + 1)
+        ...all('.formula-main, .formula-plain, .choice-value').filter((e) => e.scrollWidth > e.clientWidth + 2) // хвост знака корня выступает на 2px, ничего не обрезая
           .map((e) => `формула шире на ${e.scrollWidth - e.clientWidth}px: ${e.textContent.slice(0, 40)}`),
         ...all('main button, main a.btn, .nav a').filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5 && e.textContent !== 'AMC Grind')
           .map((e) => `мелкая кнопка: ${e.textContent}`),
