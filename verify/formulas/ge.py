@@ -146,6 +146,15 @@ def bis_ok(A, B, C):
 f("bisector", 4, tri(bis_ok))
 
 
+def bislen_ok(A, B, C):
+    a, b, c = sides(A, B, C)
+    D = lerp(B, C, c / (b + c))
+    return eq(ang(B, A, D), ang(D, A, C)) and eq(dist(A, D) ** 2, b * c - dist(B, D) * dist(D, C))
+
+
+f("bisector-length", S(30), tri(bislen_ok))
+
+
 def cen_ok(A, B, C):
     G = meet(A, mid(B, C), B, mid(A, C))
     return eq(dist(A, G), 2 * dist(G, mid(B, C))) and eq(cross(C, mid(A, B), G), 0)

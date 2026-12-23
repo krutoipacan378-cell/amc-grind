@@ -6,6 +6,7 @@
  *   bend A B 0.6           дуга-«дорога» с прогибом
  *   poly A B C [fill] [accent] [dashed]
  *   circle O 3 [fill] [accent] [dashed]
+ *   ellipse O 3 1 [fill] [accent] [dashed]  круг в перспективе, полуоси по x и y
  *   arc O 3 0 90 [accent]  дуга окружности, углы в градусах
  *   right A B C            прямой угол при B
  *   angle A B C "30°"      дуга угла при B
@@ -28,6 +29,7 @@ export type FigItem =
   | { t: 'bend'; a: XY; b: XY; h: number; s: Style }
   | { t: 'poly'; pts: XY[]; s: Style }
   | { t: 'circle'; o: XY; r: number; s: Style }
+  | { t: 'ellipse'; o: XY; rx: number; ry: number; s: Style }
   | { t: 'arc'; o: XY; r: number; from: number; to: number; s: Style }
   | { t: 'right'; a: XY; b: XY; c: XY }
   | { t: 'angle'; a: XY; b: XY; c: XY; label?: string }
@@ -92,6 +94,7 @@ export function parseFig(src: string): Fig {
         break;
       }
       case 'circle': items.push({ t: 'circle', o: pt(), r: num(), s: style() }); break;
+      case 'ellipse': items.push({ t: 'ellipse', o: pt(), rx: num(), ry: num(), s: style() }); break;
       case 'arc': items.push({ t: 'arc', o: pt(), r: num(), from: num(), to: num(), s: style() }); break;
       case 'right': items.push({ t: 'right', a: pt(), b: pt(), c: pt() }); break;
       case 'angle': items.push({ t: 'angle', a: pt(), b: pt(), c: pt(), label: str() }); break;

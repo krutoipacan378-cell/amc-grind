@@ -1,7 +1,7 @@
 import katex from 'katex';
 import { describe, expect, it } from 'vitest';
 import { loadContent, loadFormulas } from '../../scripts/load-content.mjs';
-import { parseFig, parseLine } from './fig.ts';
+import { parseFig, parseLine, type XY } from './fig.ts';
 import { TOPICS } from './syllabus.ts';
 import type { FormulaGroup, Problem, Trick } from './types.ts';
 
@@ -50,6 +50,40 @@ describe.each(Object.entries(content))('%s', (slug, t) => {
       const ans = p.options.find((o) => o.key === p.answer)!.text;
       if (ans.length > 4) expect(p.hint, p.id).not.toContain(ans);
     }
+  });
+});
+
+/** Числа на чертеже геометрии не врут: длины в одном масштабе, углы настоящие. Объёмный рисунок помечен «# 3d». */
+function checkScale(where: string, src: string) {
+  if (/^# 3d/m.test(src)) return;
+  const val = (s: string): number | undefined => {
+    const m = /^(\d+(?:\.\d+)?)?(?:√(\d+))?$/.exec(s);
+    return m && s ? Number(m[1] ?? 1) * Math.sqrt(Number(m[2] ?? 1)) : undefined;
+  };
+  const len = (a: XY, b: XY) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const deg = (a: XY, b: XY, c: XY) => {
+    const [u, v] = [[a[0] - b[0], a[1] - b[1]], [c[0] - b[0], c[1] - b[1]]] as [XY, XY];
+    return (Math.acos((u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v))) * 180) / Math.PI;
+  };
+  let scale: number | undefined;
+  for (const it of parseFig(src).items) {
+    if (it.t === 'len') {
+      const v = val(it.label);
+      if (v === undefined) continue;
+      const k = len(it.a, it.b) / v;
+      scale ??= k;
+      expect(Math.abs(k / scale - 1), `${where}: отрезок ${it.label} не в масштабе`).toBeLessThan(0.02);
+    } else if (it.t === 'right') expect(Math.abs(deg(it.a, it.b, it.c) - 90), `${where}: угол не прямой`).toBeLessThan(1);
+    else if (it.t === 'angle' && /^\d+°$/.test(it.label ?? '')) {
+      expect(Math.abs(deg(it.a, it.b, it.c) - parseFloat(it.label!)), `${where}: угол ${it.label}`).toBeLessThan(1);
+    }
+  }
+}
+
+describe.each(Object.entries(content).filter(([s]) => s.startsWith('ge-')))('чертежи %s', (slug, t) => {
+  it('в масштабе', () => {
+    const texts: [string, string][] = [[slug, t.notes], ...t.problems.flatMap((p): [string, string][] => [[p.id, p.figure ? `\`\`\`fig\n${p.figure}\n\`\`\`` : ''], [`${p.id} решение`, p.solution]])];
+    for (const [where, s] of texts) for (const m of s.matchAll(/```fig\n([\s\S]*?)```/g)) checkScale(where, m[1]!);
   });
 });
 

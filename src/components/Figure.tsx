@@ -24,6 +24,7 @@ function extent(it: FigItem): XY[] {
     }
     case 'poly': return it.pts;
     case 'circle': return [[it.o[0] - it.r, it.o[1] - it.r], [it.o[0] + it.r, it.o[1] + it.r]];
+    case 'ellipse': return [[it.o[0] - it.rx, it.o[1] - it.ry], [it.o[0] + it.rx, it.o[1] + it.ry]];
     case 'arc': {
       const n = 24;
       return Array.from({ length: n + 1 }, (_, i): XY => {
@@ -90,6 +91,10 @@ function layout(fig: Fig) {
       case 'circle': {
         const c = P(it.o);
         return shape(i, it.s, (k2) => <circle key={k2} cx={c[0]} cy={c[1]} r={it.r * k} className={k2} />);
+      }
+      case 'ellipse': {
+        const c = P(it.o);
+        return shape(i, it.s, (k2) => <ellipse key={k2} cx={c[0]} cy={c[1]} rx={it.rx * k} ry={it.ry * k} className={k2} />);
       }
       case 'arc': {
         const e = extent(it);

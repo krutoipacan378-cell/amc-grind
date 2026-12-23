@@ -195,15 +195,17 @@ const routes = ['/', '/map', ...['counting', 'probability', 'nt', 'al', 'ge'].ma
     ...['notes', 'tricks', 'practice', 'summary'].map((x) => `/topic/${s}/${x}`),
     ...c.problems.map((_, i) => `/topic/${s}/practice/${i + 1}`),
   ])];
-// Семь размеров идут одновременно, каждый в своей вкладке; замечания собираются все сразу
+// Семь размеров идут одновременно, каждый в своём браузере и четырёх вкладках; замечания собираются все сразу
 const problems = [];
-const check = async (w, dark) => {
-  const p = await ctx.newPage();
+const progress = await page.evaluate(() => localStorage.getItem('amc-grind'));
+const check = async (own, w, dark, part) => {
+  const p = await own.newPage();
+  await p.evaluateOnNewDocument((s) => { if (location.protocol.startsWith('http') && !localStorage.getItem('amc-grind')) localStorage.setItem('amc-grind', s); }, progress);
   p.on('pageerror', (e) => errors.push(String(e)));
   p.on('console', (m) => ['error', 'warn'].includes(m.type()) && errors.push(m.text()));
   await p.setViewport({ width: w, height: w > 700 ? 900 : 812, isMobile: w < 600, hasTouch: w < 600 });
   await p.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }]);
-  for (const r of routes) {
+  for (const r of routes.filter((_, i) => i % 4 === part)) {
     await p.goto(`${url}#${r}`);
     await p.waitForSelector('main > *');
     await p.evaluate(() => document.fonts.ready);
@@ -229,7 +231,10 @@ const check = async (w, dark) => {
   }
   await p.close();
 };
-await Promise.all([[320, false], [375, true], [375, false], [768, false], [1040, false], [1440, true], [1440, false]].map((a) => check(...a)));
+await Promise.all([[320, false], [375, true], [375, false], [768, false], [1040, false], [1440, true], [1440, false]].map(async (a) => {
+  const own = await puppeteer.launch({ executablePath, headless: true });
+  try { await Promise.all([0, 1, 2, 3].map((part) => check(own, ...a, part))); } finally { await own.close(); }
+}));
 if (problems.length) { console.error(problems.join('\n')); await browser.close(); process.exit(1); }
 assert.deepEqual(errors, [], 'ошибки в консоли');
 await browser.close();

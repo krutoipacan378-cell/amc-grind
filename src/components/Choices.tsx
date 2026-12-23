@@ -11,7 +11,8 @@ export function needRows(options: Option[]): boolean {
   return options.some((o) => {
     const bare = o.text
       .replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, (_, a: string, b: string) => (a.length > b.length ? a : b))
-      .replace(/\\(text|left|right|sqrt|,)|[${}\\ ]/g, '');
+      .replace(/\\sqrt/g, '√')
+      .replace(/\\(text|left|right|,)|[${}\\ ]/g, '');
     return bare.length > 6;
   });
 }
