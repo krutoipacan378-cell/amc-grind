@@ -1,4 +1,4 @@
-import { LETTERS, type Letter, type Option, type Problem, type Trick } from './types.ts';
+import { LETTERS, type FormulaGroup, type Letter, type Option, type Problem, type Trick } from './types.ts';
 
 const norm = (s: string) => s.replace(/\r\n/g, '\n');
 
@@ -75,4 +75,28 @@ export function parseTricks(src: string): Trick[] {
     if (!m) throw new Error(`Приём «${head}»: нужен порядок «Когда:», текст, «Пример:»`);
     return { title: head, when: m[1]!.trim(), body: m[2]!.trim(), example: m[3]!.trim() };
   });
+}
+
+/** Справочник формул: «# Подраздел | тема», внутри «=== id Название», формула, буквы, «Пример:», чертёж. */
+export function parseFormulas(sec: string, src: string): FormulaGroup[] {
+  return norm(src)
+    .split(/^# /m)
+    .slice(1)
+    .map((chunk) => {
+      const nl = chunk.indexOf('\n');
+      const [title, topic] = chunk.slice(0, nl).split('|').map((x) => x.trim());
+      if (!title || !topic) throw new Error(`Формулы: нужен заголовок «Подраздел | тема», а не «${chunk.slice(0, nl)}»`);
+      const items = sections(chunk.slice(nl + 1)).map(({ head, body }) => {
+        const [, id, name] = /^(\S+)\s+(.+)$/.exec(head) ?? [];
+        const m = /^\$\$([\s\S]+?)\$\$\n((?:- .+\n)+)Пример: (.+?)(?:\n```fig\n([\s\S]+?)```)?$/.exec(body);
+        if (!id || !name || !m) throw new Error(`Формула «${head}»: нужен порядок $$формула$$, буквы, «Пример:», чертёж`);
+        const legend = m[2]!.trim().split('\n').map((line) => {
+          const at = line.indexOf('$: ');
+          if (at < 0) throw new Error(`Формула «${head}»: строка «${line}» должна быть вида «- $буква$: что это»`);
+          return { sym: line.slice(2, at + 1), text: line.slice(at + 3) };
+        });
+        return { id: `${sec}-${id}`, title: name, tex: m[1]!, legend, example: m[3]!, ...(m[4] ? { figure: m[4].trim() } : {}) };
+      });
+      return { title, topic, items };
+    });
 }

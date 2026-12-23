@@ -611,6 +611,36 @@ a.topic:focus-visible { outline-offset: -3px; }
 
 @media (max-width: 599px) { .main > .sheet { border-top: 0; margin-inline: calc(-1 * var(--gutter)); padding: var(--s-5) var(--gutter); border-inline: 0; } }
 
+/* ---------- Формулы: слева формула и чертёж на клетке, справа каждая буква словами ---------- */
+.tabs--scroll { overflow-x: auto; scrollbar-width: none; }
+.jump { display: none; }
+.fx-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-7); min-width: 0; }
+.fx-group { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.fx-group h2 { color: var(--form); scroll-margin-top: var(--s-5); }
+.fx-group > .between { align-items: flex-end; }
+.fx { padding-block: var(--s-5); border-bottom: 1px solid var(--rule); }
+.fx:last-child { border-bottom: 0; padding-bottom: 0; }
+.fx h3 { margin-bottom: var(--s-3); font: 800 var(--fh-sm)/1.1 var(--font-head); }
+.fx-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4) var(--s-6); }
+.fx-paper { min-width: 0; align-self: start; border: 1px solid var(--rule); background-color: var(--sheet); background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 20px 20px; background-position: -1px -1px; }
+.fx-paper .formula-main { border: 0; background: none; }
+.fx-paper .fig { display: block; max-width: 17rem; max-height: 13rem; padding: 0 var(--s-3) var(--s-3); }
+.fx-side { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s-4); min-width: 0; }
+.fx-legend { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); font: 400 1.125rem/1.45 var(--font-text); }
+/* Длинное выражение вместо буквы забирает строку себе, объяснение уходит под него */
+.fx-legend > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-3); }
+.fx-legend dt { flex: none; min-width: 4.75rem; max-width: 100%; }
+.fx-legend dd { flex: 1 1 10rem; min-width: 0; }
+.fx-legend dt { color: var(--form); }
+.fx .example { padding: var(--s-3) var(--s-4); background: var(--form-soft); font: 400 1.125rem/1.5 var(--font-text); }
+.fx { container-type: inline-size; }
+@container (min-width: 42rem) { .fx-body { grid-template-columns: minmax(0, 23rem) minmax(0, 1fr); } }
+@media (max-width: 1039px) {
+  .jump { display: block; position: sticky; top: 0; z-index: 5; margin-bottom: var(--s-5); padding-block: var(--s-2); background: var(--sheet); }
+  .fx-group h2 { scroll-margin-top: 5.5rem; }
+}
+@media (max-width: 759px) { .tabs--scroll .tab { flex: none; padding-inline: 14px; } }
+
 /* ---------- 11. Диалог, печать ---------- */
 .dialog { width: 100%; max-width: none; margin: auto 0 0; padding: var(--s-5) var(--gutter) calc(var(--s-5) + var(--safe-b)); border: 0; border-top: var(--bw) solid var(--form); background: var(--sheet); color: var(--lead); }
 .dialog::backdrop { background: var(--scrim); }
@@ -641,5 +671,7 @@ a.topic:focus-visible { outline-offset: -3px; }
   .sheet { border: 0; padding: 0; }
   .main { padding: 0; }
   .notes :is(h2, p:has(+ .formula)) { break-after: avoid; }
-  .formula, .trick { break-inside: avoid; }
+  .formula, .trick, .fx { break-inside: avoid; }
+  .jump, .search { display: none; }
+  .fx-group h2 { break-after: avoid; }
 }

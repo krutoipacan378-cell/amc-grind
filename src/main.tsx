@@ -9,6 +9,7 @@ import { StrictMode, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Navigate, Outlet, Route, RouterProvider, createHashRouter, ScrollRestoration, createRoutesFromElements } from 'react-router-dom';
 import { useStore } from './lib/store.ts';
+import { Formulas } from './pages/Formulas.tsx';
 import { MapPage } from './pages/Map.tsx';
 import { Mistakes, ReviewRun } from './pages/Mistakes.tsx';
 import { Glossary, More, Train } from './pages/More.tsx';
@@ -32,6 +33,7 @@ const router = createHashRouter(
       <Route path="/" element={<Today />} />
       <Route path="/map" element={<MapPage />} />
       <Route path="/topic/:slug/:tab?/:n?" element={<TopicPage />} />
+      <Route path="/formulas/:sec?" element={<Formulas />} />
       <Route path="/train" element={<Train />} />
       <Route path="/mistakes" element={<Mistakes />} />
       <Route path="/mistakes/review" element={<ReviewRun />} />

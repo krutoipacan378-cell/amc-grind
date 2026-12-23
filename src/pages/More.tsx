@@ -61,6 +61,12 @@ export function More() {
       </section>
 
       <section className="stack">
+        <h2 className="h-lg">Тренировка</h2>
+        <p>Mock Test и задачи на скорость. Откроется, когда будут готовы все 4 блока.</p>
+        <div className="row"><Link className="btn btn--line" to="/train">Что там будет</Link></div>
+      </section>
+
+      <section className="more-set stack">
         <h2 className="h-lg">Прогресс</h2>
         <p>Хранится только в этом браузере. Чтобы перенести на другое устройство, скачай файл здесь и загрузи там.</p>
         <div className="row">

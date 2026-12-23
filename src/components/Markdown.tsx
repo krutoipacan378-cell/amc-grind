@@ -6,6 +6,11 @@ import { NumberLine } from './NumberLine.tsx';
 const tex = (src: string, displayMode: boolean) =>
   katex.renderToString(src, { displayMode, throwOnError: false, strict: 'ignore' });
 
+/** Формула отдельной строкой. */
+export const Math = ({ src, className }: { src: string; className: string }) => (
+  <div className={className} dangerouslySetInnerHTML={{ __html: tex(src, true) }} />
+);
+
 /** Короткая формула не рвётся между строками: примерная видимая длина без команд TeX. */
 const isShort = (t: string) => t.replace(/\\[a-zA-Z]+/g, '.').replace(/[\s{}\\$]/g, '').length <= 18;
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

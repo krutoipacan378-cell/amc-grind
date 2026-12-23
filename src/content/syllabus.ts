@@ -91,3 +91,12 @@ export const BLOCKS: BlockMeta[] = [
 
 export const TOPICS = BLOCKS.flatMap((b) => b.topics.map((t) => ({ ...t, block: b.id })));
 export const topicBySlug = (slug: string) => TOPICS.find((t) => t.slug === slug);
+
+/** Разделы справочника формул, файлы лежат в content/formulas. */
+export const FORMULA_SECTIONS: { id: string; ru: string; block: BlockId }[] = [
+  { id: 'counting', ru: 'Комбинаторика', block: 'cp' },
+  { id: 'probability', ru: 'Вероятность', block: 'cp' },
+  { id: 'nt', ru: 'Теория чисел', block: 'nt' },
+  { id: 'al', ru: 'Алгебра', block: 'al' },
+  { id: 'ge', ru: 'Геометрия', block: 'ge' },
+];

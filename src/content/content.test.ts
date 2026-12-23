@@ -1,8 +1,9 @@
 import katex from 'katex';
 import { describe, expect, it } from 'vitest';
-import { loadContent } from '../../scripts/load-content.mjs';
+import { loadContent, loadFormulas } from '../../scripts/load-content.mjs';
 import { parseFig, parseLine } from './fig.ts';
-import type { Problem, Trick } from './types.ts';
+import { TOPICS } from './syllabus.ts';
+import type { FormulaGroup, Problem, Trick } from './types.ts';
 
 const content = loadContent() as Record<string, { notes: string; tricks: Trick[]; problems: Problem[] }>;
 
@@ -49,5 +50,32 @@ describe.each(Object.entries(content))('%s', (slug, t) => {
       const ans = p.options.find((o) => o.key === p.answer)!.text;
       if (ans.length > 4) expect(p.hint, p.id).not.toContain(ans);
     }
+  });
+});
+
+/** Буквы и знаки, которые ученик видит в формуле. Слова внутри \\text и имена команд не считаются. */
+function letters(tex: string): Set<string> {
+  const bare = tex
+    .replace(/\\begin\{(\w+)\}|\\end\{(\w+)\}/g, ' ')
+    .replace(/\\text\{([^}]*)\}/g, (_, w: string) => (/^(НОД|НОК)$/.test(w) ? '' : ' '));
+  const signs = ['alpha', 'beta', 'gamma', 'delta', 'varphi', 'Sigma', 'pi', 'dbinom', 'lfloor', 'cup', 'cap', 'equiv', 'iff', 'log', 'sin', 'cos', 'tan', 'pm', 'min', 'circ'];
+  const out = new Set(signs.filter((x) => new RegExp(`\\\\${x}(?![a-zA-Z])`).test(bare)).map((x) => `\\${x}`));
+  if (bare.includes('^\\circ')) out.delete('\\circ'); // градусы
+  if (bare.includes('!')) out.add('!');
+  for (const c of bare.replace(/\\[a-zA-Z]+/g, ' ').match(/[a-zA-Z]/g) ?? []) out.add(c);
+  return out;
+}
+
+describe.each(Object.entries(loadFormulas() as Record<string, FormulaGroup[]>))('формулы: %s', (sec, groups) => {
+  it.each(groups.flatMap((g) => g.items.map((x) => [x.id, x] as const)))('%s', (id, x) => {
+    checkMarkup(id, [`$$${x.tex}$$`, x.title, x.example, ...x.legend.map((l) => `${l.sym}: ${l.text}`)].join('\n\n'));
+    const known = letters(x.legend.map((l) => l.sym).join(' '));
+    expect([...letters(x.tex)].filter((c) => !known.has(c)), `${id}: буквы без объяснения`).toEqual([]);
+    if (x.figure) parseFig(x.figure);
+  });
+  it('подразделы ведут в темы программы, id не повторяются', () => {
+    for (const g of groups) expect(TOPICS.map((t) => t.slug), g.title).toContain(g.topic);
+    const ids = groups.flatMap((g) => g.items.map((x) => x.id));
+    expect(new Set(ids).size, sec).toBe(ids.length);
   });
 });

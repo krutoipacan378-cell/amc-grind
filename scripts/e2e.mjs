@@ -159,6 +159,16 @@ await size(375);
 await page.waitForSelector('main > *');
 await tick();
 
+// Формулы: у каждой есть буквы и пример, поиск идёт по всем разделам
+await go('/formulas/ge');
+await page.waitForSelector('.fx');
+assert.ok(await page.$$eval('.fx', (xs) => xs.every((x) => x.querySelector('.katex') && x.querySelector('dt .katex') && x.querySelector('.example'))));
+await page.type('.search input', 'Евклид');
+await page.waitForFunction(() => document.querySelectorAll('.fx').length === 1);
+assert.match(await text(), /Теория чисел[\s\S]*Алгоритм Евклида/);
+await page.evaluate(() => [...document.querySelectorAll('.tab')].find((x) => x.textContent === 'Вероятность').click());
+await page.waitForFunction(() => location.hash === '#/formulas/probability' && document.querySelectorAll('.fx').length > 10);
+
 // 6. Завтра ошибки приходят на повторение
 await page.evaluate(() => {
   const s = JSON.parse(localStorage.getItem('amc-grind'));
@@ -180,7 +190,7 @@ assert.match(await text(), /Чисто решено 2 из 2/);
 assert.equal((await saved()).reviews[ps[0].id].step, 1);
 
 // 7. Все экраны: нет горизонтальной прокрутки, ошибок KaTeX и мелких кнопок
-const routes = ['/', '/map', '/train', '/mistakes', '/more', '/glossary',
+const routes = ['/', '/map', ...['counting', 'probability', 'nt', 'al', 'ge'].map((x) => `/formulas/${x}`), '/train', '/mistakes', '/more', '/glossary',
   ...Object.entries(content).flatMap(([s, c]) => [
     ...['notes', 'tricks', 'practice', 'summary'].map((x) => `/topic/${s}/${x}`),
     ...c.problems.map((_, i) => `/topic/${s}/practice/${i + 1}`),

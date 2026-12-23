@@ -2,8 +2,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TOPICS } from '../src/content/syllabus.ts';
-import { parseProblems, parseTricks } from '../src/content/parse.ts';
+import { FORMULA_SECTIONS, TOPICS } from '../src/content/syllabus.ts';
+import { parseFormulas, parseProblems, parseTricks } from '../src/content/parse.ts';
 import { parseFig } from '../src/content/fig.ts';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -24,3 +24,6 @@ export function loadContent() {
   }
   return out;
 }
+
+export const loadFormulas = () =>
+  Object.fromEntries(FORMULA_SECTIONS.map(({ id }) => [id, parseFormulas(id, readFileSync(join(ROOT, 'content/formulas', `${id}.md`), 'utf8'))]));

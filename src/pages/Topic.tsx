@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Contents } from '../components/Contents.tsx';
 import { Inline, Notes, Opening, Prose, sections } from '../components/Markdown.tsx';
 import { ProblemRunner } from '../components/ProblemRunner.tsx';
 import { FocusBand, Link, MARK, Oval, Ovals, Shell, plural } from '../components/ui.tsx';
@@ -76,40 +77,12 @@ const LoadError = () => (
   </div>
 );
 
-/** Оглавление конспекта: метка напротив подраздела, который сейчас на экране. */
-function Contents({ src }: { src: string }) {
-  const list = sections(src);
-  const [at, setAt] = useState(0);
-  useEffect(() => {
-    const onScroll = () => {
-      const tops = [...document.querySelectorAll('[id^="sec-"]')].map((h) => h.getBoundingClientRect().top);
-      setAt(Math.max(0, tops.filter((t) => t < innerHeight * 0.35).length - 1));
-    };
-    onScroll();
-    addEventListener('scroll', onScroll, { passive: true });
-    return () => removeEventListener('scroll', onScroll);
-  }, []);
-  const go = (i: number) => {
-    const h = document.getElementById(`sec-${i + 1}`);
-    h?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    h?.focus({ preventScroll: true });
-  };
-  return (
-    <nav className="contents" aria-label="Подразделы конспекта">
-      <ol>
-        {list.map((x, i) => (
-          <li key={x}><button type="button" aria-current={i === at ? 'true' : undefined} onClick={() => go(i)}><Inline text={x.replace(/\s*\([^)]*\)$/, '')} /></button></li>
-        ))}
-      </ol>
-    </nav>
-  );
-}
-
 function NotesTab({ slug, data }: { slug: string; data: TopicContent }) {
   const first = data.problems[0]!;
+  const list = useMemo(() => sections(data.notes).map((x) => x.replace(/\s*\([^)]*\)$/, '')), [data.notes]);
   return (
     <div className="lesson">
-      <Contents src={data.notes} />
+      <Contents list={list} label="Подразделы конспекта" />
       <article className="notes">
         <Notes src={data.notes} />
         <footer className="notes-end">

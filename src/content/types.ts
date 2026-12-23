@@ -34,3 +34,20 @@ export interface TopicContent {
   tricks: Trick[];
   problems: Problem[];
 }
+
+/** Одна формула справочника: что означает каждая буква и пример с числами. */
+export interface Formula {
+  id: string;
+  title: string;
+  tex: string;
+  legend: { sym: string; text: string }[];
+  example: string;
+  figure?: string;
+}
+
+export interface FormulaGroup {
+  title: string;
+  /** Тема программы, где эта формула разбирается. */
+  topic: string;
+  items: Formula[];
+}

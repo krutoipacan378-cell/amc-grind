@@ -84,7 +84,45 @@ for d in {i for i in ids if ids.count(i) > 1}:
 for extra in set(amc.PROBLEMS) - set(ids):
     errors.append(f"{extra}: проверка есть, задачи нет")
 
+# --- справочник формул
+import formula as fm  # noqa: E402
+
+# Примеры пишут округление вниз и модуль, в вариантах задач их нет
+def number(part):
+    t = part.replace(r"\left", "").replace(r"\right", "").replace(r"\,", " ").strip()
+    while (m := re.search(r"\\lfloor((?:(?!\\lfloor|\\rfloor).)*)\\rfloor", t)):
+        t = t[:m.start()] + str(sp.floor(parse_option(f"${m.group(1).strip()}$"))) + t[m.end():]
+    v = None if not t or "%" in t else parse_option(f"${t}$")
+    return v if isinstance(v, sp.Expr) else None
+
+
+formulas = 0
+if not only or "formulas" in only:
+    for sec, groups in json.loads((HERE / ".out" / "formulas.json").read_text(encoding="utf-8")).items():
+        spec = importlib.util.spec_from_file_location(f"formulas_{sec}", HERE / "formulas" / f"{sec}.py")
+        spec.loader.exec_module(importlib.util.module_from_spec(spec))
+        for x in (x for g in groups for x in g["items"]):
+            answer, check = fm.FORMULAS.pop(x["id"], (None, None))
+            if check is None:
+                errors.append(f"{x['id']}: нет проверки формулы")
+                continue
+            try:
+                if not check():
+                    errors.append(f"{x['id']}: формула неверна")
+                last = None
+                for seg in re.findall(r"\$([^$]+)\$", x["example"]):
+                    vals = [v for v in map(number, re.split(r"(?<![<>!])=", seg)) if v is not None]
+                    if any(not same(v, vals[0]) for v in vals):
+                        errors.append(f"{x['id']}: в примере не сходится «{seg}»")
+                    last = vals[-1] if vals else last
+                if last is None or not same(sp.nsimplify(answer), last):
+                    errors.append(f"{x['id']}: в примере {last}, вычислено {answer}")
+            except Exception as e:  # noqa: BLE001
+                errors.append(f"{x['id']}: {type(e).__name__}: {e}")
+            formulas += 1
+    errors += [f"{k}: проверка есть, формулы нет" for k in fm.FORMULAS]
+
 for e in errors:
     print("ОШИБКА ", e)
-print(f"Проверено задач: {checked}, из них симуляцией: {simulated}. Ошибок: {len(errors)}")
+print(f"Проверено задач: {checked}, из них симуляцией: {simulated}. Формул: {formulas}. Ошибок: {len(errors)}")
 sys.exit(1 if errors else 0)
