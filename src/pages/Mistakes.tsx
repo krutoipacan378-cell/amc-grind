@@ -4,6 +4,7 @@ import { Opening } from '../components/Markdown.tsx';
 import { ProblemRunner } from '../components/ProblemRunner.tsx';
 import { Modes } from '../components/Modes.tsx';
 import { FocusBand, Link, MARK, Oval, Ovals, Shell, blockAttr, plural } from '../components/ui.tsx';
+import { TOPICS } from '../content/syllabus.ts';
 import { exists, poolOf, problemsOf, slugOf, topicOf, useTopic } from '../lib/content.ts';
 import { MIX_N, pickWeak, startedTopics } from '../lib/speed.ts';
 import { dueReviews, statusOf } from '../lib/stats.ts';
@@ -142,7 +143,8 @@ export function MixTab() {
   };
   const id = queue?.[i];
   if (queue && id) return <ReviewOne key={id} id={id} i={i} queue={queue} mode="practice" onNext={() => setI(i + 1)} />;
-  const begun = startedTopics(s, poolOf()).size;
+  const topics = startedTopics(s, poolOf());
+  const begun = topics.size;
   const clean = queue?.filter((q) => statusOf(s, q) === 'clean').length;
   return (
     <Shell
@@ -155,7 +157,7 @@ export function MixTab() {
       }
     >
       <Modes>
-        <div className="sheet stack stack--lg">
+        <div className={queue ? 'sheet stack stack--lg' : 'sheet duo'}>
           {queue && (
             <section className="stack">
               <h2 className="h-lg">Какие это были темы</h2>
@@ -182,6 +184,15 @@ export function MixTab() {
               <><p>{begun ? 'Начата только одна тема, мешать пока не с чем. Начни вторую.' : 'Нужны хотя бы две начатые темы. Открой любую на карте.'}</p><div className="row"><Link className="btn" to="/map">Выбрать тему</Link></div></>
             )}
           </section>
+          {!queue && begun > 1 && (
+            <section className="stack">
+              <h2 className="h-md">Из каких тем</h2>
+              <ul className="begun">
+                {TOPICS.filter((t) => topics.has(t.slug)).map((t) => <li key={t.slug} data-block={blockAttr[t.block]}><Link className="link" to={`/topic/${t.slug}`}>{t.ru}</Link></li>)}
+              </ul>
+              <p className="muted small">Начни новую тему на карте, и её задачи добавятся сюда.</p>
+            </section>
+          )}
         </div>
       </Modes>
     </Shell>

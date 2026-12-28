@@ -93,7 +93,7 @@ function PaperStart({ id }: { id: string }) {
   };
   return (
     <Shell title={paperName(id)} head={<div><h1 className="h-xl">{paperName(id)}</h1><p className="lead-line">Настоящий вариант, 25 задач за 75 минут</p></div>}>
-      <div className="sheet stack stack--lg">
+      <div className="sheet duo">
         <section className="stack exam-text">
           <h2 className="h-lg">Как решать</h2>
           <ol className="steps">
@@ -120,7 +120,7 @@ function PaperStart({ id }: { id: string }) {
             </ul>
           </section>
         )}
-        <div className="row"><Link className="link" to="/train/archive">Весь архив</Link></div>
+        <div className="row duo-wide"><Link className="link" to="/train/archive">Весь архив</Link></div>
       </div>
     </Shell>
   );
