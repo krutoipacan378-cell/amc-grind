@@ -19,7 +19,8 @@ export function needRows(options: Option[]): boolean {
 
 interface Props {
   options: Option[];
-  answer: Letter;
+  /** null: верный вариант не показывать. */
+  answer: Letter | null;
   picked: Letter | null;
   out: ReadonlySet<Letter>;
   wrong: ReadonlySet<Letter>;

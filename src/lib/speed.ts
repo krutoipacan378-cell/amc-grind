@@ -39,9 +39,9 @@ export function answerSpeed(s: State, start: number, p: { id: string; level: num
   return applyTimed(next, 'speed', p, k ?? '', ok, run.spent[p.id] ?? 0, now);
 }
 
-/** Темы, за которые ученик уже брался. */
+/** Темы, за которые ученик сам взялся: читал конспект или решал в практике. Задача из экзамена или набора тему не начинает. */
 export const startedTopics = (s: State, pool: PoolItem[]): Set<string> => {
-  const tried = new Set(s.attempts.map((a) => a.p));
+  const tried = new Set(s.attempts.filter((a) => a.mode === 'practice').map((a) => a.p));
   return new Set(pool.filter((p) => tried.has(p.id) || s.read[p.topic]?.notes || s.read[p.topic]?.tricks).map((p) => p.topic));
 };
 

@@ -117,6 +117,9 @@ interface ShellProps {
   children: ReactNode;
 }
 
+/** Самый первый экран фокус не трогает. */
+let opened = false;
+
 export function Shell({ title, block, focus, head, flat, children }: ShellProps) {
   const s = useStore();
   const { pathname } = useLocation();
@@ -130,6 +133,15 @@ export function Shell({ title, block, focus, head, flat, children }: ShellProps)
   useEffect(() => {
     document.title = `${title} | AMC Grind`;
   }, [title]);
+  useEffect(() => {
+    // Кнопка, по которой пришли, исчезла вместе с экраном: чтение и Tab продолжаются с заголовка
+    if (opened && (!document.activeElement || document.activeElement === document.body)) {
+      const h1 = document.querySelector('h1');
+      if (h1) h1.tabIndex = -1;
+      h1?.focus({ preventScroll: true });
+    }
+    opened = true;
+  }, [pathname]);
   useLayoutEffect(() => {
     document.documentElement.dataset.block = ink;
   }, [ink]);

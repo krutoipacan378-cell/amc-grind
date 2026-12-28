@@ -5,7 +5,7 @@ import { ProblemRunner } from '../components/ProblemRunner.tsx';
 import { Modes } from '../components/Modes.tsx';
 import { FocusBand, Link, MARK, Oval, Ovals, Shell, blockAttr, plural } from '../components/ui.tsx';
 import { exists, poolOf, problemsOf, slugOf, topicOf, useTopic } from '../lib/content.ts';
-import { MIX_N, pickWeak } from '../lib/speed.ts';
+import { MIX_N, pickWeak, startedTopics } from '../lib/speed.ts';
 import { dueReviews, statusOf } from '../lib/stats.ts';
 import { INTERVALS, dayOf, useStore } from '../lib/store.ts';
 
@@ -142,7 +142,7 @@ export function MixTab() {
   };
   const id = queue?.[i];
   if (queue && id) return <ReviewOne key={id} id={id} i={i} queue={queue} mode="practice" onNext={() => setI(i + 1)} />;
-  const ready = pickWeak(s, poolOf(), 0, () => 0).length > 0;
+  const begun = startedTopics(s, poolOf()).size;
   const clean = queue?.filter((q) => statusOf(s, q) === 'clean').length;
   return (
     <Shell
@@ -176,10 +176,10 @@ export function MixTab() {
           <section className="stack exam-text">
             {!queue && <h2 className="h-lg">Тема заранее не известна</h2>}
             {!queue && <p>В теме ты знаешь, какой приём нужен. На экзамене нет: сначала надо узнать задачу. Здесь подряд идут задачи из тем, которые ты уже начал. Чаще всего попадаются те, где была ошибка.</p>}
-            {ready ? (
+            {begun > 1 ? (
               <div className="row"><button type="button" className="btn" onClick={start}>{queue ? 'Ещё набор' : `Начать, ${MIX_N} задач`}</button></div>
             ) : (
-              <><p>Пока не начата ни одна тема. Открой любую на карте и реши первую задачу.</p><div className="row"><Link className="btn" to="/map">Выбрать тему</Link></div></>
+              <><p>{begun ? 'Начата только одна тема, мешать пока не с чем. Начни вторую.' : 'Нужны хотя бы две начатые темы. Открой любую на карте.'}</p><div className="row"><Link className="btn" to="/map">Выбрать тему</Link></div></>
             )}
           </section>
         </div>

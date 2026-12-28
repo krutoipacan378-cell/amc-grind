@@ -280,6 +280,7 @@ for (let i = 0; i < 10; i++) {
   else { await choose(i === 2 ? wrongOf(p) : p.answer); await tick(); await click('Ответить'); }
   await tick();
   assert.match(await text('.verdict'), i === 1 ? /Не решена/ : i === 2 ? /Неверно/ : /Верно/);
+  if (i === 1) assert.equal(await page.$('.choice[data-state="missed"]'), null, '«Не знаю» не показывает ответ');
   if (i === 3) { await page.reload(); await onDrill(5); continue; }
   await settle(); await click(i === 9 ? 'Итог' : 'Дальше');
 }
@@ -402,8 +403,8 @@ const check = async (own, w, dark, part) => {
       return [
         root.scrollWidth > root.clientWidth && `горизонтальная прокрутка ${root.scrollWidth - root.clientWidth}px`,
         document.querySelector('.katex-error') && 'ошибка KaTeX',
-        ...all('.formula-main, .formula-plain, .choice-value').filter((e) => e.scrollWidth > e.clientWidth + 2) // хвост знака корня выступает на 2px, ничего не обрезая
-          .map((e) => `формула шире на ${e.scrollWidth - e.clientWidth}px: ${e.textContent.slice(0, 40)}`),
+        ...all('.formula-main, .formula-plain, .choice-value, .topic-name').filter((e) => e.scrollWidth > e.clientWidth + 2) // хвост знака корня выступает на 2px, ничего не обрезая
+          .map((e) => `текст шире на ${e.scrollWidth - e.clientWidth}px: ${e.textContent.slice(0, 40)}`),
         ...all('main button, main a.btn, main a.year, main a.tab, .nav a').filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5 && e.textContent !== 'AMC Grind')
           .map((e) => `мелкая кнопка: ${e.textContent}`),
       ].filter(Boolean);

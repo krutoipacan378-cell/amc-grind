@@ -4,7 +4,7 @@ import { clock, dateRu, num, useNow } from '../components/Exam.tsx';
 import { Modes } from '../components/Modes.tsx';
 import { Icon, Link, Shell, plural } from '../components/ui.tsx';
 import { LETTERS, type Letter } from '../content/types.ts';
-import { YEARS, grade, isPaperId, keyUrl, paperName, paperOver, parseKey, problemsUrl } from '../lib/archive.ts';
+import { YEARS, grade, isPaperId, keyLetters, keyUrl, paperName, paperOver, parseKey, problemsUrl } from '../lib/archive.ts';
 import { MOCK_MS, activeRun } from '../lib/mock.ts';
 import { update, useStore, type Paper, type State } from '../lib/store.ts';
 
@@ -142,7 +142,7 @@ function Rows({ p, onMark }: { p: Paper; onMark?: (n: number, k: Letter) => void
                 aria-label={`${k}${right === k ? ', верный ответ' : ''}`} onClick={() => onMark?.(i + 1, k)}
               ><span>{k}</span></button>
             ))}
-            {right && <em data-state={state}>{state === 'ok' ? 'верно' : state === 'bad' ? 'ошибка' : 'пропуск'}</em>}
+            {right && <em data-state={state}>{state === 'ok' ? '+6' : state === 'bad' ? '0' : '+1,5'}<span className="sr-only">{state === 'ok' ? ', верно' : state === 'bad' ? ', ошибка' : ', пропуск'}</span></em>}
           </li>
         );
       })}
@@ -203,7 +203,7 @@ function PaperCheck({ p }: { p: Paper }) {
   const [bad, setBad] = useState(false);
   const g = grade(p);
   const cutoff = s.settings.cutoff;
-  const found = text.match(/(?<![A-Za-z])[A-E](?![A-Za-z])/g)?.length ?? 0;
+  const found = keyLetters(text).length;
   useEffect(() => document.querySelector('h1')?.focus({ preventScroll: true }), [!!g]);
   return (
     <Shell

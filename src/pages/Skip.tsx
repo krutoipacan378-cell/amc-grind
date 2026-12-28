@@ -8,7 +8,14 @@ import { getState, update, useStore } from '../lib/store.ts';
 
 const two = (x: number) => num(Math.round(x * 100) / 100);
 const OF = ['', '', 'двух', 'трёх', 'четырёх', 'пяти'];
+const times = (n: number) => plural(n, 'раз', 'раза', 'раз');
 const tasks = (k: number) => (k === 1 ? 'одну другую задачу' : k === 2 ? 'две другие задачи' : 'три другие задачи');
+
+/** Вычисление не рвётся между строками. */
+const solid = (x: string) => x.replace(/ ([:·=]) /g, '\u00a0$1\u00a0');
+
+/** Серия переживает уход на другую вкладку, но не закрытие сайта. */
+let kept: { xs: Situation[]; got: Choice[]; i: number } | null = null;
 
 /** Условие ситуации, подписи кнопок и объяснение с числами. */
 function tell(x: Situation): { title: string; text: string; act: string; skip: string; why: string } {
@@ -17,7 +24,7 @@ function tell(x: Situation): { title: string; text: string; act: string; skip: s
     const out = 5 - x.n;
     return {
       title: `Задача #${x.no}, времени больше нет`,
-      text: out ? `Ты вычеркнул ${plural(out, 'вариант', 'варианта', 'вариантов')}, осталось ${x.n}. Какой из них верный, не знаешь.` : 'Ни одного варианта вычеркнуть не вышло, осталось все 5.',
+      text: out ? `Ты вычеркнул ${plural(out, 'вариант', 'варианта', 'вариантов')}, осталось ${x.n}. Какой из них верный, не знаешь.` : 'Ни одного варианта вычеркнуть не вышло, остались все 5.',
       act: `Угадать из ${OF[x.n]}`,
       skip: 'Пропустить',
       why: `Угадывание из ${OF[x.n]} приносит в среднем 6 : ${x.n} = ${two(v.act)} балла, пропуск всегда 1,5. ${
@@ -25,11 +32,11 @@ function tell(x: Situation): { title: string; text: string; act: string; skip: s
     };
   }
   if (x.kind === 'time') {
-    const others = x.q ? `Условия ещё не читал, такие обычно решаешь верно ${x.q} раз из 10.` : 'Условия прочитал, идей в них нет.';
+    const others = x.q ? `Условия ещё не читал, такие обычно решаешь верно ${times(x.q)} из 10.` : x.k === 1 ? 'Условие прочитал, идей в нём нет.' : 'Условия прочитал, идей в них нет.';
     const each = x.q ? `${plural(x.k, 'другая задача', 'другие задачи', 'других задач')} по 6 · ${num(x.q / 10)} = ${two(0.6 * x.q)}` : `${x.k === 1 ? 'другая задача' : 'другие задачи'} без идей, это только пропуск`;
     return {
       title: `Осталось ${plural(x.min, 'минута', 'минуты', 'минут')}`,
-      text: `Задача #${x.no} начата, путь виден, но съест всё время. Так ты доводишь до верного ответа ${x.p} раз из 10. Вместо неё успеешь ${tasks(x.k)}. ${others}`,
+      text: `Задача #${x.no} начата, путь виден, но съест всё время. Так ты доводишь до верного ответа ${times(x.p)} из 10. Вместо неё успеешь ${tasks(x.k)}. ${others}`,
       act: `Дорешать #${x.no}`,
       skip: `Пропустить #${x.no}`,
       why: `Дорешать: 6 · ${num(x.p / 10)} и ${plural(x.k, 'пропуск', 'пропуска', 'пропусков')}, в среднем ${two(v.act)} балла. Пропустить: 1,5 и ${each}, вместе ${two(v.skip)}. ${v.act > v.skip ? 'Дорешать выгоднее.' : 'Пропустить выгоднее: начатая задача не стоит дороже нетронутой.'}`,
@@ -49,20 +56,24 @@ function tell(x: Situation): { title: string; text: string; act: string; skip: s
 
 export function SkipTab() {
   const s = useStore();
-  const [xs, setXs] = useState<Situation[] | null>(null);
+  const [xs, setXs] = useState<Situation[] | null>(() => kept?.xs ?? null);
+  const begin = () => {
+    kept = null;
+    setXs(series(getState().settings.cutoff, Math.random));
+  };
   const own = mockValue(s.attempts).filter((x) => x.total >= 5);
   const top = s.skips.reduce((a, r) => Math.max(a, r.ok / r.n), 0);
   return (
     <Shell title="Решать или пропустить" head={<div><h1 className="h-xl">Решать или пропустить</h1><p className="lead-line">Пропуск это 1,5 балла без риска. Иногда он дороже ответа</p></div>}>
       <Modes>
-        <div className={xs ? 'sheet' : 'sheet duo'}>
-          {xs ? <Series key={xs.map((x) => JSON.stringify(x)).join()} xs={xs} onExit={() => setXs(null)} onAgain={() => setXs(series(getState().settings.cutoff, Math.random))} /> : (
+        <div className={xs ? 'sheet stack stack--lg' : 'sheet duo'}>
+          {xs ? <Series key={xs.map((x) => JSON.stringify(x)).join()} xs={xs} onExit={() => { kept = null; setXs(null); }} onAgain={begin} /> : (
             <>
               <section className="stack exam-text">
                 <h2 className="h-lg">10 ситуаций с экзамена</h2>
                 <p>Решать ничего не нужно. Прочитай, что происходит, и выбери: отвечать или пропустить. После каждой сразу объяснение с числами.</p>
                 {s.skips.length > 0 && <p>Лучшая серия: <b>{Math.round(top * 100)}%</b> верных решений.</p>}
-                <div className="row"><button type="button" className="btn" onClick={() => setXs(series(s.settings.cutoff, Math.random))}>Начать</button></div>
+                <div className="row"><button type="button" className="btn" onClick={begin}>Начать</button></div>
               </section>
               <section className="stack">
                 <h2 className="h-md">Цена угадывания</h2>
@@ -106,8 +117,11 @@ export function SkipTab() {
 }
 
 function Series({ xs, onExit, onAgain }: { xs: Situation[]; onExit: () => void; onAgain: () => void }) {
-  const [got, setGot] = useState<Choice[]>([]);
-  const [i, setI] = useState(0);
+  const [got, setGot] = useState<Choice[]>(() => kept?.got ?? []);
+  const [i, setI] = useState(() => kept?.i ?? 0);
+  useEffect(() => {
+    kept = i < xs.length ? { xs, got, i } : null;
+  }, [xs, got, i]);
   const head = useRef<HTMLHeadingElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const hits = got.map((c, j) => best(xs[j]!).includes(c));
@@ -143,7 +157,7 @@ function Series({ xs, onExit, onAgain }: { xs: Situation[]; onExit: () => void; 
         {miss.length > 0 && (
           <section className="stack">
             <h2 className="h-md">Где терялись баллы</h2>
-            <ul className="weak weak--text">{miss.map((x, j) => { const t = tell(x); return <li key={j}><h3>{t.title}</h3><p>{t.text} {t.why}</p></li>; })}</ul>
+            <ul className="weak weak--text">{miss.map((x, j) => { const t = tell(x); return <li key={j}><h3>{t.title}</h3><p>{t.text} {solid(t.why)}</p></li>; })}</ul>
           </section>
         )}
         <div className="row"><button type="button" className="btn" onClick={onAgain}>Ещё серия</button><button type="button" className="link" onClick={onExit}>К правилам</button></div>
@@ -169,7 +183,7 @@ function Series({ xs, onExit, onAgain }: { xs: Situation[]; onExit: () => void; 
           {given && (
             <div className={right ? 'panel panel--ok' : 'panel panel--bad'}>
               <h3 className="panel-title"><PenMark ok={!!right} />{right ? 'Верно' : 'Невыгодно'}</h3>
-              <div className="panel-body"><p>{t.why}</p></div>
+              <div className="panel-body"><p>{solid(t.why)}</p></div>
             </div>
           )}
         </div>

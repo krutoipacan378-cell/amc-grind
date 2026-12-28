@@ -40,10 +40,17 @@ export const paperOver = (p: Paper, now: number) => p.end !== undefined || now >
 
 /** Ответы, скопированные со страницы: «1. A 2. C …», столбик букв или 25 букв подряд. null, если букв не 25. */
 export function parseKey(text: string): string | null {
+  const xs = keyLetters(text);
+  return xs.length === 25 ? xs : null;
+}
+
+/** Все буквы ответов из вставленного текста. */
+export function keyLetters(text: string): string {
   const solid = /(?<![A-Za-z])[A-Ea-e]{25}(?![A-Za-z])/.exec(text);
   if (solid) return solid[0].toUpperCase();
-  const xs = text.match(/(?<![A-Za-z])[A-E](?![A-Za-z])/g) ?? [];
-  return xs.length === 25 ? xs.join('') : null;
+  // Только буквы ответов: слитно, пятёрками или по строкам
+  if (/^[A-Ea-e\s,]+$/.test(text)) return text.replace(/[\s,]/g, '').toUpperCase();
+  return (text.match(/(?<![A-Za-z])[A-E](?![A-Za-z])/g) ?? []).join('');
 }
 
 export function grade(p: Paper) {

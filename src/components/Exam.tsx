@@ -28,9 +28,10 @@ export function Trend({ items, goal, goalLabel, top, caption }: { items: { key: 
   const max = Math.max(top, ...items.map((x) => x.value));
   return (
     <figure className="trend">
+      <p className="trend-key" aria-hidden="true">{goalLabel}</p>
       <div className="trend-plot" role="img" aria-label={`${caption} ${items.map((x) => x.label).join('; ')}. ${goalLabel}`}>
         {items.map((x) => <i key={x.key} className="trend-bar" style={{ height: `${(100 * x.value) / max}%` }}><span>{x.label}</span></i>)}
-        <i className="trend-goal" style={{ bottom: `${(100 * goal) / max}%` }}><span>{goalLabel}</span></i>
+        <i className="trend-goal" style={{ bottom: `${(100 * goal) / max}%` }} />
       </div>
       <figcaption className="muted small">{caption}</figcaption>
     </figure>
@@ -137,7 +138,7 @@ export function Question({ run, i, problem, skipLabel, nextLabel, okText, badTex
       <div className={needRows(problem.options) ? 'dock dock--rows' : 'dock'}>
         {/* Верный вариант до конца набора не показывается, поэтому answer здесь это данный ответ */}
         <Choices
-          options={problem.options} answer={(given?.k || 'A') as Letter} picked={picked} out={out} wrong={new Set(given && !given.ok && given.k ? [given.k as Letter] : [])}
+          options={problem.options} answer={(given?.k || null) as Letter | null} picked={picked} out={out} wrong={new Set(given && !given.ok && given.k ? [given.k as Letter] : [])}
           solved={!!given?.ok} locked={!!given} onTap={strike ? toggleOut : pick} onOut={toggleOut}
         />
         <div className="dock-actions">

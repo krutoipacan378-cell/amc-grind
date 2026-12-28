@@ -6,7 +6,7 @@ import { Modes } from '../components/Modes.tsx';
 import { MOCKS, TOPICS } from '../content/syllabus.ts';
 import { exists, poolOf, problemsOf, topicOf, useProblems } from '../lib/content.ts';
 import { MOCK_MS, activeRun, answerMock, deadline, endMock, endOf, finishedRuns, isOver, moreNeeded, nextOpen, pickMix, spendMock, tally } from '../lib/mock.ts';
-import { grade } from '../lib/archive.ts';
+import { grade, paperName, paperOver } from '../lib/archive.ts';
 import { RANGES } from '../lib/stats.ts';
 import { getState, update, useStore, type MockRun } from '../lib/store.ts';
 
@@ -35,6 +35,7 @@ export function Train() {
   const [chosen, setChosen] = useState(MIX);
   const dialog = useRef<HTMLDialogElement>(null);
   const run = activeRun(s, now);
+  const paper = s.papers.find((p) => !paperOver(p, now));
   const done = finishedRuns(s, now);
   const scores = [...done.map((r) => ({ t: r.start, score: tally(r).score })), ...s.papers.flatMap((p) => { const g = grade(p); return g ? [{ t: p.start, score: g.score }] : []; })].sort((a, b) => a.t - b.t);
   const start = () => {
@@ -56,9 +57,11 @@ export function Train() {
       <div className="sheet mock">
         <div className="stack stack--lg">
           <section className="stack">
-            <h2 className="h-lg">{run ? `Идёт ${nameOf(run.set).toLowerCase()}` : 'Выбери вариант'}</h2>
+            <h2 className="h-lg">{run ? `Идёт ${nameOf(run.set).toLowerCase()}` : paper ? 'Часы уже идут' : 'Выбери вариант'}</h2>
             {run ? (
               <p>Отвечено {Object.keys(run.answers).length} из 25. Часы идут, даже если закрыть сайт. Новый вариант можно начать, когда закончишь этот.</p>
+            ) : paper ? (
+              <><p>Сейчас идёт {paperName(paper.id)} из архива. Сначала закончи его.</p><div className="row"><Link className="btn" to={`/paper/${paper.start}`}>Продолжить</Link></div></>
             ) : (
               <ul className="variants">
                 {SETS.map((v) => {
@@ -84,7 +87,7 @@ export function Train() {
             <p>После каждого ответа сразу видно, верно или нет, и изменить его нельзя. К пропущенным задачам можно возвращаться. Подсказок и чертежей нет, разбор откроется в конце.</p>
             <p className="rule-strike"><Icon name="strike" />Вычеркнуть неподходящий вариант. Можно просто подержать его пальцем.</p>
           </section>
-          {done.length > 0 && (
+          {scores.length > 0 && (
             <section className="stack">
               <h2 className="h-md">Твои попытки</h2>
               {scores.length > 1 && (
@@ -93,7 +96,7 @@ export function Train() {
                   goal={s.settings.cutoff} goalLabel={`порог ${num(s.settings.cutoff)}`} top={150} caption="Балл по попыткам вместе с вариантами из архива, последняя справа."
                 />
               )}
-              <ul className="runs">
+              {done.length > 0 && <ul className="runs">
                 {done.map((r) => {
                   const { score, ok, bad, skip } = tally(r);
                   return (
@@ -106,7 +109,8 @@ export function Train() {
                     </li>
                   );
                 })}
-              </ul>
+              </ul>}
+              {scores.length > done.length && <p><Link className="link" to="/train/archive">Попытки из архива</Link></p>}
             </section>
           )}
         </div>

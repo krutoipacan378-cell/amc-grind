@@ -3,9 +3,10 @@ import { Choices } from '../components/Choices.tsx';
 import { Notes, Prose } from '../components/Markdown.tsx';
 import { Level, Link, Oval, Ovals, Shell, blockAttr, plural } from '../components/ui.tsx';
 import { BLOCKS, TOPICS, type TopicMeta } from '../content/syllabus.ts';
-import { exists, isReady, problemsOf, slugOf, topicOf, useTopic } from '../lib/content.ts';
-import { activeRun, deadline, finishedRuns } from '../lib/mock.ts';
-import { doneSpeeds } from '../lib/speed.ts';
+import { exists, isReady, poolOf, problemsOf, slugOf, topicOf, useTopic } from '../lib/content.ts';
+import { paperOver } from '../lib/archive.ts';
+import { doneSpeeds, startedTopics } from '../lib/speed.ts';
+import { MOCK_MS, activeRun, deadline, finishedRuns } from '../lib/mock.ts';
 import { dueReviews, mastery, statusOf, streak } from '../lib/stats.ts';
 import { addDays, dayOf, useStore, type State } from '../lib/store.ts';
 
@@ -41,10 +42,13 @@ export function Streak({ s }: { s: State }) {
   );
 }
 
+/** Задачи темы, решённые на экзамене или в наборе, не заменяют конспект. */
+const begun = (s: State, slug: string) => s.attempts.some((a) => a.mode === 'practice' && slugOf(a.p) === slug);
+
 function TodayHead({ s, topic }: { s: State; topic: TopicMeta }) {
   const list = problemsOf(topic.slug);
   const status = list.map((p) => statusOf(s, p.id));
-  const started = status.some((x) => x !== 'new');
+  const started = begun(s, topic.slug);
   const i = status.indexOf('new');
   return (
     <div>
@@ -63,7 +67,7 @@ function NextProblem({ s, topic }: { s: State; topic: TopicMeta }) {
   const { data } = useTopic(topic.slug);
   const list = problemsOf(topic.slug);
   const status = list.map((p) => statusOf(s, p.id));
-  const started = status.some((x) => x !== 'new');
+  const started = begun(s, topic.slug);
   const i = status.indexOf('new');
   const p = data?.problems[i];
   const to = `/topic/${topic.slug}/practice/${i + 1}`;
@@ -140,7 +144,7 @@ function Plan({ s, topic, due }: { s: State; topic?: TopicMeta; due: number }) {
   const solved = mine.filter((a) => a.mode === 'practice').length;
   const drills = doneSpeeds(s);
   const exams = [...finishedRuns(s, now).map((r) => r.start), ...s.papers.map((p) => p.start)];
-  const started = TOPICS.filter((t) => problemsOf(t.slug).some((p) => statusOf(s, p.id) !== 'new')).length;
+  const started = startedTopics(s, poolOf()).size;
   const rows: { name: string; note: string; to: string; done: boolean }[] = [];
   if (due || reviewed) rows.push({ name: 'Повторение', note: due ? `ждёт ${plural(due, 'задача', 'задачи', 'задач')}` : 'всё повторено', to: '/mistakes', done: !due });
   if (topic || solved) rows.push({ name: 'Новые задачи', note: `${solved} из 5`, to: topic ? `/topic/${topic.slug}` : '/map', done: solved >= 5 });
@@ -169,6 +173,8 @@ export function Today() {
   const topic = nextTopic(s);
   const due = dueReviews(s, dayOf(Date.now())).filter(exists);
   const run = activeRun(s, Date.now());
+  const paper = s.papers.find((p) => !paperOver(p, Date.now()));
+  const until = run ? deadline(run) : paper ? paper.start + MOCK_MS : 0;
   const soon = Object.entries(s.reviews).filter(([id, r]) => !r.done && exists(id)).map(([, r]) => r.due).sort()[0];
   return (
     <Shell
@@ -182,12 +188,13 @@ export function Today() {
             </div>
           )}
           <Streak s={s} />
-          {run && <Link className="btn exam-on" to={`/mock/${run.start}`}>Продолжить экзамен, {plural(Math.ceil((deadline(run) - Date.now()) / 60_000), 'минута', 'минуты', 'минут')}</Link>}
+          {until > 0 && <Link className="btn exam-on" to={run ? `/mock/${run.start}` : `/paper/${paper!.start}`}>Продолжить экзамен, {plural(Math.ceil((until - Date.now()) / 60_000), 'минута', 'минуты', 'минут')}</Link>}
         </>
       }
     >
       <div className={topic ? 'today' : 'today today--done'}>
         {topic && <NextProblem s={s} topic={topic} />}
+        <Plan s={s} topic={topic} due={due.length} />
         <section className="sheet due">
           <h2 className="h-md">{due.length ? `Повторить ${plural(due.length, 'задачу', 'задачи', 'задач')}` : 'Повторять нечего'}</h2>
           {due.length ? (
@@ -208,7 +215,6 @@ export function Today() {
           {due.length ? <Link className="btn" to="/mistakes/review">Повторить</Link> : <Link className="link" to="/mistakes">Все ошибки</Link>}
         </section>
       </div>
-      <Plan s={s} topic={topic} due={due.length} />
       <Program s={s} />
     </Shell>
   );

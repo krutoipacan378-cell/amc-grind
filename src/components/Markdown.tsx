@@ -13,6 +13,11 @@ export const Math = ({ src, className }: { src: string; className: string }) => 
 
 /** Короткая формула не рвётся между строками: примерная видимая длина без команд TeX. */
 const isShort = (t: string) => t.replace(/\\[a-zA-Z]+/g, '.').replace(/[\s{}\\$]/g, '').length <= 18;
+/** Скобка с суммой не рвётся посередине: KaTeX не переносит внутри {}. */
+const glue = (t: string) => t.replace(/(?<![a-zA-Z\\])\(([^()]{1,24})\)/g, (all, x: string) => {
+  const flat = /[+\-]|\\cdot/.test(x) && !/\\(left|right)/.test(x) && x.split('{').length === x.split('}').length;
+  return flat ? `{(${x})}` : all;
+});
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const PUNCT = /^[.,;:!?)»]+/;
@@ -27,7 +32,7 @@ export function Inline({ text }: { text: string }) {
         if (p.startsWith('$') && p.length > 1) {
           // знак препинания сразу после формулы не отрывается на новую строку
           const tail = PUNCT.exec(parts[i + 1] ?? '')?.[0];
-          const math = <span dangerouslySetInnerHTML={{ __html: tex(p.slice(1, -1), false) }} />;
+          const math = <span dangerouslySetInnerHTML={{ __html: tex(glue(p.slice(1, -1)), false) }} />;
           return <span key={i} className={isShort(p) ? 'nowrap' : undefined}>{math}{tail}</span>;
         }
         if (p.startsWith('**') && p.length > 4) return <strong key={i}>{p.slice(2, -2)}</strong>;

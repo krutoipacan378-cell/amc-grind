@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { BlockId } from '../content/syllabus.ts';
-import { YEARS, grade, isPaperId, keyUrl, parseKey, problemsUrl } from './archive.ts';
+import { YEARS, grade, isPaperId, keyLetters, keyUrl, parseKey, problemsUrl } from './archive.ts';
 import type { PoolItem } from './mock.ts';
-import { answerSpeed, isComplete, openSpeed, pickSpeed, pickWeak, speedStats, spendSpeed, startSpeed } from './speed.ts';
+import { answerSpeed, isComplete, openSpeed, pickSpeed, pickWeak, speedStats, spendSpeed, startSpeed, startedTopics } from './speed.ts';
 import { best, lasts, series, values, type Situation } from './skip.ts';
 import { forecast, mockValue } from './stats.ts';
 import { emptyState, parseState, type Attempt, type Paper, type State } from './store.ts';
@@ -51,6 +51,8 @@ describe('Speed Drill', () => {
 describe('вперемешку', () => {
   it('только начатые темы, ошибки первыми, соседние из разных тем', () => {
     expect(pickWeak(emptyState(), pool, T, seeded(1))).toEqual([]);
+    // Набор на скорость и экзамен тему не начинают
+    expect(startedTopics({ ...emptyState(), attempts: [attempt('al-t1-1', T, true, 'speed'), attempt('nt-t2-2', T, true, 'mock')] }, pool).size).toBe(0);
     const bad = ['al-t1-1', 'nt-t2-2', 'ge-t3-3'];
     const s: State = { ...emptyState(), attempts: bad.map((p) => attempt(p, T - 5 * 864e5, false)) };
     for (let seed = 1; seed < 30; seed++) {
@@ -121,6 +123,9 @@ describe('архив', () => {
     expect(parseKey([...key].join('\n'))).toBe(key);
     expect(parseKey(`Answer Key\n${[...key].map((k, i) => `${i + 1}. ${k}`).join('\n')}`)).toBe(key);
     expect(parseKey([...key].slice(1).join(' '))).toBeNull();
+    expect(parseKey('ABCDE '.repeat(5))).toBe(key);
+    expect(keyLetters(key.slice(1))).toHaveLength(24);
+    expect(parseKey(key.slice(1))).toBeNull();
     expect(parseKey('')).toBeNull();
   });
   it('балл', () => {
