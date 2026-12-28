@@ -34,7 +34,7 @@ for slug, topic in content.items():
         except AssertionError as e:
             line = e.__traceback__.tb_next.tb_lineno
             errors.append(f"{slug}: пример в конспекте не сошёлся ({path.name}:{line}) {e}")
-    else:
+    elif "notes" in topic:
         errors.append(f"{slug}: нет проверки примеров конспекта")
 
     for p in topic["problems"]:

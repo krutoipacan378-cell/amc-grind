@@ -15,7 +15,7 @@ function sections(src: string): { head: string; body: string }[] {
 
 export function parseProblems(src: string): Problem[] {
   return sections(src).map(({ head, body }) => {
-    const m = /^([a-z0-9-]+)\s+#(\d+)$/.exec(head);
+    const m = /^([a-z0-9-]+)\s+#(\d+)(?:\s+([a-z-]+))?$/.exec(head);
     if (!m) throw new Error(`Неверный заголовок задачи: «${head}»`);
     const id = m[1]!;
     const level = Number(m[2]);
@@ -65,7 +65,7 @@ export function parseProblems(src: string): Problem[] {
     const hint = body.slice(hintStart + 5, solStart).trim();
     const solution = body.slice(solStart + 9).trim();
     if (!statement || !hint || !solution) fail('пустое условие, подсказка или решение');
-    return { id, level, statement, figure, options, answer: answer!, hint, solution };
+    return { id, level, ...(m[3] ? { topic: m[3] } : {}), statement, figure, options, answer: answer!, hint, solution };
   });
 }
 

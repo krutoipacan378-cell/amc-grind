@@ -3,26 +3,6 @@ import { GLOSSARY, type Term } from '../../content/glossary.ts';
 import { Link, Shell, plural } from '../components/ui.tsx';
 import { dayOf, getState, parseState, update, useStore, type Settings, type State } from '../lib/store.ts';
 
-export function Train() {
-  return (
-    <Shell title="Тренировка" head={<div><h1 className="h-xl">Тренировка</h1><p className="lead-line">Откроется, когда будут готовы все 4 блока.</p></div>}>
-      <div className="sheet mock">
-        <div className="stack stack--lg">
-          <section className="stack"><h2 className="h-lg" lang="en">Mock Test</h2><p>25 задач за 75 минут. Верный ответ 6 баллов, пропуск 1,5, ошибка 0. В конце балл и сравнение с порогом AIME.</p></section>
-          <section className="stack"><h2 className="h-lg" lang="en">Speed Drill</h2><p>Задачи #1–10 подряд, на каждую не больше трёх минут.</p></section>
-          <section className="stack"><h2 className="h-lg">Решать или пропустить</h2><p>Тренирует выбор: когда пропуск выгоднее угадывания.</p></section>
-          <div className="row"><Link className="btn" to="/map">Пока решать по темам</Link></div>
-        </div>
-        <ol className="form" aria-hidden="true">
-          {Array.from({ length: 25 }, (_, i) => (
-            <li key={i}><b>{i + 1}</b>{[...'ABCDE'].map((k) => <span key={k}>{k}</span>)}</li>
-          ))}
-        </ol>
-      </div>
-    </Shell>
-  );
-}
-
 export function More() {
   const s = useStore();
   const file = useRef<HTMLInputElement>(null);
@@ -58,12 +38,6 @@ export function More() {
         <h2 className="h-lg">Глоссарий</h2>
         <p>{plural(GLOSSARY.length, 'термин', 'термина', 'терминов')} из условий AMC с переводом на русский.</p>
         <div className="row"><Link className="btn" to="/glossary">Открыть глоссарий</Link></div>
-      </section>
-
-      <section className="stack">
-        <h2 className="h-lg">Тренировка</h2>
-        <p>Mock Test и задачи на скорость. Откроется, когда будут готовы все 4 блока.</p>
-        <div className="row"><Link className="btn btn--line" to="/train">Что там будет</Link></div>
       </section>
 
       <section className="more-set stack">

@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FORMULA_SECTIONS, TOPICS } from '../src/content/syllabus.ts';
+import { FORMULA_SECTIONS, MOCKS, TOPICS } from '../src/content/syllabus.ts';
 import { parseFormulas, parseProblems, parseTricks } from '../src/content/parse.ts';
 import { parseFig } from '../src/content/fig.ts';
 
@@ -24,6 +24,10 @@ export function loadContent() {
   }
   return out;
 }
+
+/** Готовые варианты пробного экзамена: только задачи, тема указана в заголовке каждой. */
+export const loadMocks = () =>
+  Object.fromEntries(MOCKS.map((id) => [id, { block: 'mock', problems: parseProblems(readFileSync(join(ROOT, 'content/mock', id, 'problems.md'), 'utf8')) }]));
 
 export const loadFormulas = () =>
   Object.fromEntries(FORMULA_SECTIONS.map(({ id }) => [id, parseFormulas(id, readFileSync(join(ROOT, 'content/formulas', `${id}.md`), 'utf8'))]));

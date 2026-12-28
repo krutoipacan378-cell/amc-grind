@@ -10,7 +10,7 @@
 | `npm run verify` | пересчитывает все ответы скриптами из `verify/`; `npm run verify cp-sum-product` одну тему |
 | `npm run check` | типы, тесты и проверка ответов |
 | `npm run build` | `check` и сборка; с несошедшимся ответом не соберётся |
-| `node scripts/e2e.mjs` | сквозная проверка в Chrome, нужен запущенный `npm run dev` |
+| `node scripts/e2e.mjs` | сквозная проверка в Chrome, нужен запущенный `npm run dev`; на сборке вдвое быстрее: `npx vite preview --port 5199` и адрес первым аргументом |
 | `npm run deploy` | сборка и публикация в ветку `gh-pages` |
 
 Для проверки ответов нужен Python с sympy: `python -m venv .venv`, затем `.venv/Scripts/python -m pip install sympy`.
@@ -20,6 +20,10 @@
 1. `content/<блок>/<тема>/` с файлами `notes.md`, `tricks.md`, `problems.md`. Образец: `content/cp/cp-sum-product`. Имя темы берётся из `src/content/syllabus.ts`.
 2. `verify/<блок>/<тема>.py`: `@problem` на каждую задачу (перебор, дроби, sympy), `@simulate` для вероятности и матожидания, `@notes` с проверкой всех примеров конспекта и приёмов.
 3. `npm run check`.
+
+## Как добавить вариант экзамена
+
+`content/mock/mock-3/problems.md`: 25 задач от #1 до #25, в заголовке каждой ещё и тема программы (`=== mock-3-1 #1 al-linear`). Проверка ответов в `verify/mock/mock-3.py`, номер варианта добавить в `MOCKS` в `src/content/syllabus.ts`. Подсчёт баллов и сборный вариант: `src/lib/mock.ts`.
 
 Справочник формул лежит в `content/formulas`: формула, расшифровка каждой буквы, пример. Для каждой формулы нужна проверка в `verify/formulas`, а буква без объяснения роняет тест.
 

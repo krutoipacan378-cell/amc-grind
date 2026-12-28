@@ -1,9 +1,9 @@
 import { useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { Opening } from '../components/Markdown.tsx';
 import { ProblemRunner } from '../components/ProblemRunner.tsx';
 import { FocusBand, Link, Oval, Ovals, Shell, blockAttr, plural } from '../components/ui.tsx';
-import { topicBySlug } from '../content/syllabus.ts';
-import { exists, problemsOf, slugOf, useTopic } from '../lib/content.ts';
+import { exists, problemsOf, slugOf, topicOf, useTopic } from '../lib/content.ts';
 import { dueReviews, statusOf } from '../lib/stats.ts';
 import { INTERVALS, dayOf, useStore } from '../lib/store.ts';
 
@@ -53,18 +53,19 @@ export function Mistakes() {
               <h2 className="h-md">{name}</h2>
               <ul>
                 {list.map(([id, r], j) => {
-                  const t = topicBySlug(slugOf(id))!;
-                  const i = problemsOf(t.slug).findIndex((p) => p.id === id);
+                  const t = topicOf(id);
+                  const slug = slugOf(id);
+                  const i = problemsOf(slug).findIndex((p) => p.id === id);
                   const step = r.done ? INTERVALS.length : r.step;
                   return (
                     <li key={id} data-block={blockAttr[t.block]}>
-                      <Link className="review" to={`/topic/${t.slug}/practice/${i + 1}`}>
+                      <Link className="review" to={slug === t.slug ? `/topic/${slug}/practice/${i + 1}` : `/mistakes/review/${id}`}>
                         <b>{t.ru}</b>
-                        <Start slug={t.slug} i={i} />
+                        <Start slug={slug} i={i} />
                         <span className="ovals" role="img" aria-label={`Пройдено повторений: ${step} из ${INTERVALS.length}`}>
                           {INTERVALS.map((d, q) => <Oval key={d} mark={q < step ? 'clean' : 'open'} seed={j * 3 + q} />)}
                         </span>
-                        <span className="review-day">{r.done ? 'готово' : r.due <= today ? `уровень #${problemsOf(t.slug)[i]!.level}` : dateRu(r.due)}</span>
+                        <span className="review-day">{r.done ? 'готово' : r.due <= today ? `уровень #${problemsOf(slug)[i]!.level}` : dateRu(r.due)}</span>
                       </Link>
                     </li>
                   );
@@ -80,8 +81,10 @@ export function Mistakes() {
 
 export function ReviewRun() {
   const s = useStore();
+  // Задача экзамена открывается отсюда одна: своей темы с практикой у неё нет
+  const { id: one } = useParams();
   // очередь фиксируется при входе: после ответа задача уходит из «на сегодня», но порядок не сбивается
-  const [queue] = useState(() => dueReviews(s, dayOf(Date.now())).filter(exists));
+  const [queue] = useState(() => (one ? [one] : dueReviews(s, dayOf(Date.now()))).filter(exists));
   const [i, setI] = useState(0);
   const id = queue[i];
   if (!id) {
@@ -109,7 +112,7 @@ export function ReviewRun() {
 function ReviewOne({ id, i, queue, onNext }: { id: string; i: number; queue: string[]; onNext: () => void }) {
   const s = useStore();
   const slug = slugOf(id);
-  const meta = topicBySlug(slug)!;
+  const meta = topicOf(id);
   const { data, error } = useTopic(slug);
   const problem = data?.problems.find((p) => p.id === id);
   const total = queue.length;

@@ -22,6 +22,19 @@ export interface Review {
   done?: boolean;
 }
 
+/** Пробный экзамен. Верность хранится сразу: балл считается без загрузки задач. */
+export interface MockRun {
+  /** Время начала, оно же номер попытки. */
+  start: number;
+  /** mock-1, mock-2 или mix. */
+  set: string;
+  ids: string[];
+  end?: number;
+  answers: Record<string, { k: string; ok: boolean }>;
+  /** Миллисекунды на каждую задачу. */
+  spent: Record<string, number>;
+}
+
 export interface Settings {
   theme: 'auto' | 'light' | 'dark';
   autoNext: boolean;
@@ -33,6 +46,7 @@ export interface State {
   attempts: Attempt[];
   reviews: Record<string, Review>;
   read: Record<string, { notes?: boolean; tricks?: boolean }>;
+  mocks: MockRun[];
   /** Последняя открытая тема, для кнопки «Продолжить». */
   last?: string;
   settings: Settings;
@@ -46,12 +60,22 @@ export const emptyState = (): State => ({
   attempts: [],
   reviews: {},
   read: {},
+  mocks: [],
   settings: { theme: 'auto', autoNext: true, cutoff: 100 },
 });
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MODES = ['practice', 'review', 'mock', 'speed'];
+
+function isRun(r: unknown): r is MockRun {
+  return (
+    isObj(r) && typeof r.start === 'number' && typeof r.set === 'string' && (r.end === undefined || typeof r.end === 'number') &&
+    Array.isArray(r.ids) && r.ids.length > 0 && r.ids.every((x) => typeof x === 'string') &&
+    isObj(r.answers) && Object.entries(r.answers).every(([id, a]) => (r.ids as string[]).includes(id) && isObj(a) && typeof a.k === 'string' && typeof a.ok === 'boolean') &&
+    isObj(r.spent) && Object.values(r.spent).every((x) => typeof x === 'number')
+  );
+}
 
 /** Разбирает сохранение или импортированный файл. null, если это не прогресс AMC Grind. */
 export function parseState(raw: unknown): State | null {
@@ -70,6 +94,9 @@ export function parseState(raw: unknown): State | null {
     if (!isObj(r) || typeof r.step !== 'number' || !(r.step in INTERVALS) || typeof r.due !== 'string' || !DAY.test(r.due)) return null;
     reviews[id] = { step: r.step, due: r.due, ...(r.done === true ? { done: true } : {}) };
   }
+  // В старых сохранениях экзаменов ещё нет
+  const mocks = raw.mocks ?? [];
+  if (!Array.isArray(mocks) || !mocks.every(isRun)) return null;
   const read: State['read'] = {};
   for (const [slug, r] of Object.entries(raw.read)) if (isObj(r)) read[slug] = { notes: r.notes === true, tricks: r.tricks === true };
   return {
@@ -77,6 +104,7 @@ export function parseState(raw: unknown): State | null {
     attempts,
     reviews,
     read,
+    mocks,
     ...(typeof raw.last === 'string' ? { last: raw.last } : {}),
     settings: {
       theme: s.theme === 'light' || s.theme === 'dark' ? s.theme : 'auto',

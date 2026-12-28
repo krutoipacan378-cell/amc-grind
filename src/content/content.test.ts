@@ -1,11 +1,13 @@
 import katex from 'katex';
 import { describe, expect, it } from 'vitest';
-import { loadContent, loadFormulas } from '../../scripts/load-content.mjs';
+import { loadContent, loadFormulas, loadMocks } from '../../scripts/load-content.mjs';
 import { parseFig, parseLine, type XY } from './fig.ts';
 import { TOPICS } from './syllabus.ts';
 import type { FormulaGroup, Problem, Trick } from './types.ts';
 
 const content = loadContent() as Record<string, { notes: string; tricks: Trick[]; problems: Problem[] }>;
+
+const mocks = loadMocks() as Record<string, { problems: Problem[] }>;
 
 function checkMarkup(where: string, src: string) {
   const text = src.replace(/```(fig|line)\n([\s\S]*?)```/g, (_, kind: string, body: string) => {
@@ -41,16 +43,33 @@ describe.each(Object.entries(content))('%s', (slug, t) => {
     expect(lv).toEqual([...lv].sort((a, b) => a - b));
     expect(lv[0]).toBeLessThanOrEqual(10);
     expect(lv.at(-1)).toBeGreaterThanOrEqual(20);
-    for (const p of t.problems) {
-      expect(p.id.startsWith(`${slug}-`)).toBe(true);
-      expect(p.statement, p.id).not.toMatch(/[а-яё]/i);
-      if (p.figure) parseFig(p.figure);
-      for (const s of [p.statement, p.hint, p.solution, ...p.options.flatMap((o) => [o.text, o.mistake ?? ''])]) checkMarkup(p.id, s);
-      // подсказка не выдаёт ответ
-      const ans = p.options.find((o) => o.key === p.answer)!.text;
-      if (ans.length > 4) expect(p.hint, p.id).not.toContain(ans);
-    }
+    t.problems.forEach((p) => checkProblem(slug, p));
   });
+});
+
+function checkProblem(slug: string, p: Problem) {
+  expect(p.id.startsWith(`${slug}-`)).toBe(true);
+  expect(p.statement, p.id).not.toMatch(/[а-яё]/i);
+  if (p.figure) parseFig(p.figure);
+  for (const s of [p.statement, p.hint, p.solution, ...p.options.flatMap((o) => [o.text, o.mistake ?? ''])]) checkMarkup(p.id, s);
+  // подсказка не выдаёт ответ
+  const ans = p.options.find((o) => o.key === p.answer)!.text;
+  if (ans.length > 4) expect(p.hint, p.id).not.toContain(ans);
+}
+
+describe.each(Object.entries(mocks))('%s', (slug, t) => {
+  it('25 задач от #1 до #25, у каждой обязательная тема программы, в блоках баланс', () => {
+    expect(t.problems.map((p) => [p.id, p.level])).toEqual(Array.from({ length: 25 }, (_, i) => [`${slug}-${i + 1}`, i + 1]));
+    const blocks = t.problems.map((p) => {
+      checkProblem(slug, p);
+      const topic = TOPICS.find((x) => x.slug === p.topic);
+      expect(topic && !topic.optional, `${p.id}: тема ${p.topic}`).toBe(true);
+      return topic!.block;
+    });
+    for (const b of ['al', 'ge', 'cp', 'nt']) expect(blocks.filter((x) => x === b).length, b).toBeGreaterThanOrEqual(5);
+    for (const k of 'ABCDE') expect(t.problems.filter((p) => p.answer === k).length, `ответ ${k}`).toBeLessThanOrEqual(10);
+  });
+  it('чертежи в масштабе', () => t.problems.forEach((p) => p.figure && checkScale(p.id, p.figure)));
 });
 
 /** Числа на чертеже геометрии не врут: длины в одном масштабе, углы настоящие. Объёмный рисунок помечен «# 3d». */

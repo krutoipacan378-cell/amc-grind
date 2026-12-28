@@ -12,6 +12,8 @@ export interface Problem {
   id: string;
   /** Условный номер задачи на экзамене, 1..25. */
   level: number;
+  /** Тема программы: только у задач пробных экзаменов, у остальных она видна из id. */
+  topic?: string;
   /** Условие на английском (markdown + TeX). */
   statement: string;
   figure?: string;

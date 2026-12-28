@@ -12,6 +12,7 @@ const PATHS = {
   today: 'M5 5.5h14v14H5zM5 10h14M9 3v4M15 3v4',
   map: 'M4 6.5h5M4 12h5M4 17.5h5M13 6.5h7M13 12h7M13 17.5h7',
   formulas: 'M18 7.5V5H6.5l6.5 7-6.5 7H18v-2.5',
+  exam: 'M12 9v4.5l3 2M12 21a7.8 7.8 0 1 0 0-15.6A7.8 7.8 0 0 0 12 21zM9 2.5h6',
   errors: 'M20 12a8 8 0 1 1-2.6-5.9M20 3v4.5h-4.5',
   more: 'M4 7h16M4 12h16M4 17h10',
   back: 'M14.5 5 7.5 12l7 7',
@@ -85,6 +86,7 @@ export const blockAttr: Record<BlockId, string> = { cp: 'cp', nt: 'nt', al: 'al'
 const NAV = [
   ['/', 'today', 'Сегодня'],
   ['/map', 'map', 'Карта'],
+  ['/train', 'exam', 'Экзамен'],
   ['/formulas', 'formulas', 'Формулы'],
   ['/mistakes', 'errors', 'Ошибки'],
   ['/more', 'more', 'Ещё'],
@@ -119,7 +121,7 @@ export function Shell({ title, block, focus, head, flat, children }: ShellProps)
   const s = useStore();
   const { pathname } = useLocation();
   // Экраны без своего пункта меню подсвечивают тот, из которого открываются
-  const here = pathname.startsWith('/topic/') ? '/map' : /^\/(train|glossary)/.test(pathname) ? '/more' : '';
+  const here = pathname.startsWith('/topic/') ? '/map' : pathname.startsWith('/mock/') ? '/train' : pathname === '/glossary' ? '/more' : '';
   const today = dayOf(Date.now());
   const due = dueReviews(s, today).length;
   const { left } = weeks(s.attempts, today);

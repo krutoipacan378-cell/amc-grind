@@ -2,8 +2,9 @@ import { useNavigate } from 'react-router-dom';
 import { Choices } from '../components/Choices.tsx';
 import { Notes, Prose } from '../components/Markdown.tsx';
 import { Level, Link, Oval, Ovals, Shell, blockAttr, plural } from '../components/ui.tsx';
-import { BLOCKS, TOPICS, topicBySlug, type TopicMeta } from '../content/syllabus.ts';
-import { exists, isReady, problemsOf, slugOf, useTopic } from '../lib/content.ts';
+import { BLOCKS, TOPICS, type TopicMeta } from '../content/syllabus.ts';
+import { exists, isReady, problemsOf, slugOf, topicOf, useTopic } from '../lib/content.ts';
+import { activeRun, deadline } from '../lib/mock.ts';
 import { dueReviews, mastery, statusOf, streak } from '../lib/stats.ts';
 import { addDays, dayOf, useStore, type State } from '../lib/store.ts';
 
@@ -130,6 +131,7 @@ export function Today() {
   const s = useStore();
   const topic = nextTopic(s);
   const due = dueReviews(s, dayOf(Date.now())).filter(exists);
+  const run = activeRun(s, Date.now());
   const soon = Object.entries(s.reviews).filter(([id, r]) => !r.done && exists(id)).map(([, r]) => r.due).sort()[0];
   return (
     <Shell
@@ -143,6 +145,7 @@ export function Today() {
             </div>
           )}
           <Streak s={s} />
+          {run && <Link className="btn exam-on" to={`/mock/${run.start}`}>Продолжить экзамен, {plural(Math.ceil((deadline(run) - Date.now()) / 60_000), 'минута', 'минуты', 'минут')}</Link>}
         </>
       }
     >
@@ -153,11 +156,12 @@ export function Today() {
           {due.length ? (
             <ul>
               {due.slice(0, 4).map((id, i) => {
-                const t = topicBySlug(slugOf(id))!;
+                const t = topicOf(id);
+                const slug = slugOf(id);
                 return (
                   <li key={id} data-block={blockAttr[t.block]}>
                     <Oval mark={statusOf(s, id) === 'failed' ? 'failed' : 'helped'} seed={i} />
-                    <span>{t.ru}<small>задача {problemsOf(t.slug).findIndex((p) => p.id === id) + 1}</small></span>
+                    <span>{t.ru}<small>{slug !== t.slug && `экзамен, вариант ${slug.slice(5)}, `}задача {problemsOf(slug).findIndex((p) => p.id === id) + 1}</small></span>
                   </li>
                 );
               })}

@@ -92,6 +92,9 @@ export const BLOCKS: BlockMeta[] = [
 export const TOPICS = BLOCKS.flatMap((b) => b.topics.map((t) => ({ ...t, block: b.id })));
 export const topicBySlug = (slug: string) => TOPICS.find((t) => t.slug === slug);
 
+/** Готовые варианты пробного экзамена из content/mock: эти задачи в темах не встречаются. */
+export const MOCKS = ['mock-1', 'mock-2'];
+
 /** Разделы справочника формул, файлы лежат в content/formulas. */
 export const FORMULA_SECTIONS: { id: string; ru: string; block: BlockId }[] = [
   { id: 'counting', ru: 'Комбинаторика', block: 'cp' },

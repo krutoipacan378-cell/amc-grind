@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Letter, Problem } from '../content/types.ts';
 import { applyAttempt, applySolved, dayOf, getState, update } from '../lib/store.ts';
-import { Choices, letterOfCode, needRows } from './Choices.tsx';
+import { Choices, needRows, useAnswerKeys } from './Choices.tsx';
 import { Figure } from './Figure.tsx';
 import { Prose } from './Markdown.tsx';
 import { Scratch } from './Scratch.tsx';
@@ -111,23 +111,7 @@ export function ProblemRunner({ problem, mode, nextLabel, last, num, initial, on
     if (el.getBoundingClientRect().top < 0 || box.getBoundingClientRect().bottom > floor) el.scrollIntoView({ block: 'start' });
   }, [wrong.length, solved, solution, hint]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.repeat && e.key === 'Enter') return e.preventDefault();
-      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-      const k = letterOfCode(e.code);
-      if (k) return e.shiftKey ? toggleOut(k) : pick(k);
-      if (e.key !== 'Enter' || !picked) return;
-      const el = (e.target as HTMLElement).closest('a, button');
-      // Enter на кнопке срабатывает как нажатие; исключение: уже выбранный вариант
-      if (el && el.getAttribute('aria-pressed') !== 'true') return;
-      if (el && !el.classList.contains('choice')) return;
-      e.preventDefault();
-      submit();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  });
+  useAnswerKeys({ picked, pick, toggleOut, submit });
 
   const hintOnly = !hint && !wrong.length && !locked;
   return (
@@ -195,18 +179,14 @@ export function ProblemRunner({ problem, mode, nextLabel, last, num, initial, on
           )}
         </div>
         {!locked && (
-          <dl className="dock-keys">
-            <div><dt>A–E</dt><dd>выбрать</dd></div>
-            <div><dt>Enter</dt><dd>ответить</dd></div>
-            <div><dt>Shift + A–E</dt><dd>вычеркнуть</dd></div>
-          </dl>
+          <DockKeys />
         )}
       </div>
     </div>
   );
 }
 
-function Panel({ kind, mark, title, children }: { kind: string; mark?: boolean; title: string; children?: ReactNode }) {
+export function Panel({ kind, mark, title, children }: { kind: string; mark?: boolean; title: string; children?: ReactNode }) {
   return (
     <div className={`panel panel--${kind}`}>
       <h2 className="panel-title" tabIndex={-1}>{mark !== undefined && <PenMark ok={mark} />}{title}</h2>
@@ -214,6 +194,14 @@ function Panel({ kind, mark, title, children }: { kind: string; mark?: boolean; 
     </div>
   );
 }
+
+export const DockKeys = () => (
+  <dl className="dock-keys">
+    <div><dt>A–E</dt><dd>выбрать</dd></div>
+    <div><dt>Enter</dt><dd>ответить</dd></div>
+    <div><dt>Shift + A–E</dt><dd>вычеркнуть</dd></div>
+  </dl>
+);
 
 function FigureToggle({ src }: { src: string }) {
   const [open, setOpen] = useState(false);

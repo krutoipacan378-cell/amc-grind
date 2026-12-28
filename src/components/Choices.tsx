@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { LETTERS, type Letter, type Option } from '../content/types.ts';
 import { scribble } from '../lib/scribble.ts';
 import { Inline } from './Markdown.tsx';
@@ -84,4 +84,31 @@ export function Choices({ options, answer, picked, out, wrong, solved, locked, o
   );
 }
 
-export const letterOfCode = (code: string): Letter | undefined => LETTERS.find((l) => code === `Key${l}`);
+const letterOfCode = (code: string): Letter | undefined => LETTERS.find((l) => code === `Key${l}`);
+
+/** A–E выбирает, Shift+A–E вычёркивает, Enter отвечает. По физической клавише: раскладка не важна. */
+export function useAnswerKeys({ picked, pick, toggleOut, submit }: { picked: Letter | null; pick: (k: Letter) => void; toggleOut: (k: Letter) => void; submit: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return;
+      if (e.repeat && e.key === 'Enter') return e.preventDefault();
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const k = letterOfCode(e.code);
+      if (k) {
+        // Иначе Enter нажмёт кнопку, на которой остался фокус, а не ответит
+        const on = document.activeElement;
+        if (on instanceof HTMLButtonElement && !on.classList.contains('choice')) on.blur();
+        return e.shiftKey ? toggleOut(k) : pick(k);
+      }
+      if (e.key !== 'Enter' || !picked) return;
+      const el = (e.target as HTMLElement).closest('a, button');
+      // Enter на кнопке срабатывает как нажатие; исключение: уже выбранный вариант
+      if (el && el.getAttribute('aria-pressed') !== 'true') return;
+      if (el && !el.classList.contains('choice')) return;
+      e.preventDefault();
+      submit();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  });
+}

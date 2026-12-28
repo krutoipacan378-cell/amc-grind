@@ -12,7 +12,8 @@ import { useStore } from './lib/store.ts';
 import { Formulas } from './pages/Formulas.tsx';
 import { MapPage } from './pages/Map.tsx';
 import { Mistakes, ReviewRun } from './pages/Mistakes.tsx';
-import { Glossary, More, Train } from './pages/More.tsx';
+import { MockPage, Train } from './pages/Mock.tsx';
+import { Glossary, More } from './pages/More.tsx';
 import { Today } from './pages/Today.tsx';
 import { TopicPage } from './pages/Topic.tsx';
 
@@ -35,8 +36,9 @@ const router = createHashRouter(
       <Route path="/topic/:slug/:tab?/:n?" element={<TopicPage />} />
       <Route path="/formulas/:sec?" element={<Formulas />} />
       <Route path="/train" element={<Train />} />
+      <Route path="/mock/:start/:n?" element={<MockPage />} />
       <Route path="/mistakes" element={<Mistakes />} />
-      <Route path="/mistakes/review" element={<ReviewRun />} />
+      <Route path="/mistakes/review/:id?" element={<ReviewRun />} />
       <Route path="/more" element={<More />} />
       <Route path="/glossary" element={<Glossary />} />
       <Route path="*" element={<Navigate to="/" replace />} />

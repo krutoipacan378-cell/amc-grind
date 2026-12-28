@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import puppeteer from 'puppeteer-core';
-import { loadContent } from './load-content.mjs';
+import { loadContent, loadMocks } from './load-content.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5180/';
 const shots = process.argv[3];
@@ -11,6 +11,7 @@ const only = new RegExp(process.argv[4] ?? '.');
 if (shots) mkdirSync(shots, { recursive: true });
 const executablePath = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const content = loadContent();
+const mocks = loadMocks();
 const browser = await puppeteer.launch({ executablePath, headless: true });
 const ctx = await browser.createBrowserContext();
 const page = await ctx.newPage();
@@ -189,7 +190,81 @@ for (let k = 0; k < 2; k++) {
 assert.match(await text(), /Чисто решено 2 из 2/);
 assert.equal((await saved()).reviews[ps[0].id].step, 1);
 
-// 7. Все экраны: нет горизонтальной прокрутки, ошибок KaTeX и мелких кнопок
+// 7. Пробный экзамен: ответ окончательный, верный вариант не показан, пропуск, бланк, балл, разбор
+const exam = mocks['mock-1'].problems;
+const settle = () => new Promise((r) => setTimeout(r, 500));
+await go('/train');
+await page.evaluate(() => document.querySelector('.variants button').click()); await tick();
+assert.match(await text('dialog[open]'), /Вариант 1[\s\S]*паузы нет/);
+await click('Начать, 75');
+const at = (n) => page.waitForFunction((n) => location.hash.endsWith(`/${n}`) && document.querySelector('.problem-num')?.textContent === String(n), {}, n);
+await at(1);
+assert.match(await text('.clock'), /7[45]:\d\d/);
+assert.equal(await page.$('.level, .hint-ask, .figure-toggle'), null, 'на экзамене видна подсказка');
+const wrongOf = (p) => (p.answer === 'A' ? 'B' : 'A');
+await choose(exam[0].answer); await tick(); await click('Ответить'); await tick();
+assert.match(await text('.verdict'), /Верно, \+6/);
+await settle(); await click('Дальше'); await at(2);
+await choose(wrongOf(exam[1])); await tick(); await click('Ответить'); await tick();
+assert.match(await text('.verdict'), /Неверно, 0/);
+assert.equal(await page.$('.choice[data-state="missed"], .choice[data-state="correct"]'), null, 'показан верный ответ');
+await settle(); await click('Дальше'); await at(3);
+await click('Пропустить'); await at(4); await tick();
+await page.keyboard.press(`Key${exam[3].answer}`); await page.keyboard.press('Enter'); await tick();
+assert.match(await text('.verdict'), /Верно/);
+await page.keyboard.press('Enter'); await tick();
+assert.match(page.url(), /\/4$/, 'второе нажатие проскочило итог');
+await settle(); await page.keyboard.press('Enter'); await at(5);
+await page.reload(); await page.waitForSelector('.choice'); await at(5);
+await page.evaluate(() => document.querySelector('.band .btn').click()); await tick(); await click('Вернуться'); await tick();
+await page.evaluate(() => document.querySelector('.band .btn').focus());
+await page.keyboard.press('KeyB'); await tick();
+assert.notEqual(await page.evaluate(() => document.activeElement.textContent), 'Бланк', 'Enter откроет бланк вместо ответа');
+await page.keyboard.down('Shift'); await page.keyboard.press('KeyA'); await page.keyboard.up('Shift'); await tick();
+await click('Пропустить'); await at(6); await go(page.url().split('#')[1].replace(/6$/, '5')); await at(5);
+assert.ok(await page.$('.choice[data-out]'), 'вычеркнутое потерялось');
+await click('Пропустить'); await at(6);
+await page.evaluate(() => document.querySelector('.band .btn').click()); await tick();
+assert.equal(await page.$$eval('.cells button', (e) => e.length), 25);
+await page.evaluate(() => document.querySelectorAll('.cells button')[2].click()); await at(3);
+await page.evaluate(() => document.querySelector('.band .btn').click()); await tick();
+await click('Закончить'); await tick(); assert.match(await text('dialog[open]'), /Без ответа останутся 22/); await click('Сдать бланк'); 
+await page.waitForSelector('.result-num');
+assert.equal(await text('.result-num'), '45');
+assert.match(await text(), /Верно 2, пропущено 22, ошибок 1/);
+await page.waitForFunction((k) => document.querySelectorAll('.strip-status')[1].textContent === k, {}, `${wrongOf(exam[1])}, верно ${exam[1].answer}`);
+await page.evaluate(() => document.querySelectorAll('.strip-row')[1].click()); await at(2);
+assert.match(await text(), new RegExp(`Неверно: ${wrongOf(exam[1])}[\\s\\S]*Решение\\. Ответ ${exam[1].answer}`));
+await click('Следующая задача'); await at(3);
+assert.match(await text(), /Подсказка/); // пропущенную можно решить без часов
+st = await saved();
+assert.ok(st.reviews[exam[1].id] && !st.reviews[exam[2].id]);
+await go('/mistakes');
+await page.evaluate(() => [...document.querySelectorAll('.review')].find((a) => a.getAttribute('href').includes('mock-1-2')).click());
+await page.waitForSelector('.choice');
+assert.match(await text('h1'), /Повторение, 1 из 1/);
+
+// Сборный вариант и звонок: время вышло, пока открыта задача
+await go('/train');
+await page.evaluate(() => [...document.querySelectorAll('.variants button')].at(-1).click()); await tick();
+await click('Начать, 75'); await at(1); await page.waitForSelector('.choice');
+const mixRun = (await saved()).mocks.at(-1);
+assert.equal(new Set(mixRun.ids).size, 25);
+await choose('A'); await tick(); await click('Ответить'); await tick();
+await go('/train'); // открытая задача при перезагрузке допишет своё время поверх правки
+const bell = await page.evaluate(() => {
+  const s = JSON.parse(localStorage.getItem('amc-grind'));
+  const r = s.mocks.at(-1);
+  r.start = Date.now() - 75 * 60e3 + 5000;
+  localStorage.setItem('amc-grind', JSON.stringify(s));
+  return r.start;
+});
+await page.reload();
+await go(`/mock/${bell}/2`); await page.waitForSelector('.clock[data-low]');
+await page.waitForSelector('.result-num', { timeout: 8000 });
+assert.match(await text('.band-head'), /Время вышло/);
+
+// 8. Все экраны: нет горизонтальной прокрутки, ошибок KaTeX и мелких кнопок
 const routes = ['/', '/map', ...['counting', 'probability', 'nt', 'al', 'ge'].map((x) => `/formulas/${x}`), '/train', '/mistakes', '/more', '/glossary',
   ...Object.entries(content).flatMap(([s, c]) => [
     ...['notes', 'tricks', 'practice', 'summary'].map((x) => `/topic/${s}/${x}`),
@@ -197,7 +272,16 @@ const routes = ['/', '/map', ...['counting', 'probability', 'nt', 'al', 'ge'].ma
   ])];
 // Семь размеров идут одновременно, каждый в своём браузере и четырёх вкладках; замечания собираются все сразу
 const problems = [];
-const progress = await page.evaluate(() => localStorage.getItem('amc-grind'));
+const past = Date.now() - 3 * 36e5;
+const running = Date.now();
+const progress = await page.evaluate((past, running, a, b) => {
+  const s = JSON.parse(localStorage.getItem('amc-grind'));
+  const run = (start, ps, extra) => ({ start, ids: ps.map((p) => p.id), spent: Object.fromEntries(ps.map((p, i) => [p.id, 1e4 * (i + 3)])), ...extra });
+  const answers = Object.fromEntries(a.filter((_, i) => i % 4 !== 2).map((p, i) => [p.id, i % 3 ? { k: p.answer, ok: true } : { k: p.answer === 'C' ? 'D' : 'C', ok: false }]));
+  s.mocks = [run(past, a, { set: 'mock-1', end: past + 71 * 6e4, answers }), run(running, b, { set: 'mock-2', answers: { [b[1].id]: { k: 'A', ok: false }, [b[3].id]: { k: b[3].answer, ok: true } } })];
+  return JSON.stringify(s);
+}, past, running, exam, mocks['mock-2'].problems);
+routes.push(`/mock/${past}`, ...exam.flatMap((_, i) => [`/mock/${past}/${i + 1}`, `/mock/${running}/${i + 1}`]));
 const check = async (own, w, dark, part) => {
   const p = await own.newPage();
   await p.evaluateOnNewDocument((s) => { if (location.protocol.startsWith('http') && !localStorage.getItem('amc-grind')) localStorage.setItem('amc-grind', s); }, progress);
@@ -227,7 +311,7 @@ const check = async (own, w, dark, part) => {
       ].filter(Boolean);
     });
     problems.push(...bad.map((b) => `${r} @${w}: ${b}`));
-    if (shots && only.test(`${w}${dark ? 'd' : ''}${r}`)) await p.screenshot({ path: join(shots, `${w}${dark ? 'd' : ''}${r.replaceAll('/', '_')}.png`), fullPage: true });
+    if (shots && only.test(`${w}${dark ? 'd' : ''}${r.replace(past, 'done').replace(running, 'live')}`)) await p.screenshot({ path: join(shots, `${w}${dark ? 'd' : ''}${r.replaceAll('/', '_').replace(past, 'done').replace(running, 'live')}.png`), fullPage: true });
   }
   await p.close();
 };
