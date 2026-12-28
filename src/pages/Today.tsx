@@ -4,7 +4,8 @@ import { Notes, Prose } from '../components/Markdown.tsx';
 import { Level, Link, Oval, Ovals, Shell, blockAttr, plural } from '../components/ui.tsx';
 import { BLOCKS, TOPICS, type TopicMeta } from '../content/syllabus.ts';
 import { exists, isReady, problemsOf, slugOf, topicOf, useTopic } from '../lib/content.ts';
-import { activeRun, deadline } from '../lib/mock.ts';
+import { activeRun, deadline, finishedRuns } from '../lib/mock.ts';
+import { doneSpeeds } from '../lib/speed.ts';
 import { dueReviews, mastery, statusOf, streak } from '../lib/stats.ts';
 import { addDays, dayOf, useStore, type State } from '../lib/store.ts';
 
@@ -127,6 +128,42 @@ function Program({ s }: { s: State }) {
   );
 }
 
+const TWO_WEEKS = 14 * 864e5;
+
+/** Чем заняться сегодня. Строка закрашивается сама, когда дело сделано. */
+function Plan({ s, topic, due }: { s: State; topic?: TopicMeta; due: number }) {
+  const now = Date.now();
+  const today = dayOf(now);
+  const mine = s.attempts.filter((a) => dayOf(a.t) === today);
+  const isToday = (t: number) => dayOf(t) === today;
+  const reviewed = mine.filter((a) => a.mode === 'review').length;
+  const solved = mine.filter((a) => a.mode === 'practice').length;
+  const drills = doneSpeeds(s);
+  const exams = [...finishedRuns(s, now).map((r) => r.start), ...s.papers.map((p) => p.start)];
+  const started = TOPICS.filter((t) => problemsOf(t.slug).some((p) => statusOf(s, p.id) !== 'new')).length;
+  const rows: { name: string; note: string; to: string; done: boolean }[] = [];
+  if (due || reviewed) rows.push({ name: 'Повторение', note: due ? `ждёт ${plural(due, 'задача', 'задачи', 'задач')}` : 'всё повторено', to: '/mistakes', done: !due });
+  if (topic || solved) rows.push({ name: 'Новые задачи', note: `${solved} из 5`, to: topic ? `/topic/${topic.slug}` : '/map', done: solved >= 5 });
+  if (started >= 2) {
+    const last = drills[0]?.start;
+    rows.push({ name: 'Speed Drill', note: last && isToday(last) ? 'набор решён' : '10 задач на время', to: '/train/speed', done: !!last && isToday(last) });
+  }
+  const lastExam = Math.max(0, ...exams);
+  if (started >= 10 && (now - lastExam > TWO_WEEKS || isToday(lastExam))) rows.push({ name: 'Пробный экзамен', note: isToday(lastExam) ? 'решён' : lastExam ? 'прошлый был больше двух недель назад' : '75 минут', to: '/train', done: isToday(lastExam) });
+  if (s.attempts.length >= 50 && now - (s.saved ?? 0) > 30 * 864e5) rows.push({ name: 'Копия прогресса', note: 'скачай файл, прогресс хранится только в браузере', to: '/more', done: false });
+  if (rows.length < 2) return null;
+  return (
+    <section className="plan">
+      <h2 className="h-lg">План на сегодня</h2>
+      <ul>
+        {rows.map((r, i) => (
+          <li key={r.name}><Link to={r.to}><Oval mark={r.done ? 'clean' : 'open'} seed={i} /><b>{r.name}</b><span>{r.note}</span>{r.done && <span className="sr-only">, готово</span>}</Link></li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function Today() {
   const s = useStore();
   const topic = nextTopic(s);
@@ -171,6 +208,7 @@ export function Today() {
           {due.length ? <Link className="btn" to="/mistakes/review">Повторить</Link> : <Link className="link" to="/mistakes">Все ошибки</Link>}
         </section>
       </div>
+      <Plan s={s} topic={topic} due={due.length} />
       <Program s={s} />
     </Shell>
   );

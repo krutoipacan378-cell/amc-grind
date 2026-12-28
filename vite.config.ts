@@ -1,4 +1,6 @@
 /// <reference types="vitest/config" />
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { loadContent, loadMocks } from './scripts/load-content.mjs';
@@ -25,9 +27,26 @@ function contentIndex(): Plugin {
   };
 }
 
+/** sw.js со списком всех файлов сборки: приложение открывается без интернета. */
+function offline(): Plugin {
+  return {
+    name: 'offline',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      // Старые форматы шрифтов нужны только браузерам, которые сайт и так не откроют
+      const built = Object.keys(bundle).filter((f) => !/\.(ttf|woff|map|html)$/.test(f));
+      const files = ['./', 'icon.svg', 'icon-192.png', 'manifest.webmanifest', ...built];
+      const page = bundle['index.html'];
+      const version = createHash('sha256').update(files.join() + (page?.type === 'asset' ? String(page.source) : '')).digest('hex').slice(0, 12);
+      const source = readFileSync('src/sw.js', 'utf8').replace('__VERSION__', version).replace('__FILES__', JSON.stringify(files));
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [react(), contentIndex()],
+  plugins: [react(), contentIndex(), offline()],
   server: { port: 5180, strictPort: true },
   test: { environment: 'node', include: ['src/**/*.test.ts'] },
 });

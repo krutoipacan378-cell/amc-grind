@@ -239,7 +239,7 @@ function SummaryTab({ slug, data }: { slug: string; data: TopicContent }) {
                 return (
                   <li key={p.id}>
                     <Link to={`/topic/${slug}/practice/${i + 1}`}><Oval mark={st === 'solved' ? 'helped' : 'failed'} seed={i} />Задача {i + 1}, уровень #{p.level}</Link>
-                    {why ? <Prose src={why} /> : <p>Решена с подсказкой.</p>}
+                    {why ? <Prose src={why} /> : <p>{st === 'solved' ? 'Решена с подсказкой.' : 'Осталась без ответа.'}</p>}
                   </li>
                 );
               })}

@@ -17,6 +17,9 @@ export const topicOf = (id: string): (typeof TOPICS)[number] => topicBySlug(prob
 /** Есть ли задача в текущей версии приложения (в сохранении могут быть старые). */
 export const exists = (id: string) => problemsOf(slugOf(id)).some((p) => p.id === id);
 
+/** Задачи всех тем программы, без вариантов экзамена. */
+export const poolOf = () => TOPICS.filter((t) => !t.optional).flatMap((t) => problemsOf(t.slug).map((p) => ({ id: p.id, level: p.level, topic: t.slug, block: t.block })));
+
 export function loadTopic(slug: string): Promise<TopicContent> {
   let p = cache.get(slug);
   if (!p) {

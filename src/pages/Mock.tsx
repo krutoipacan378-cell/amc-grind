@@ -1,47 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { Choices, needRows, useAnswerKeys } from '../components/Choices.tsx';
-import { Figure } from '../components/Figure.tsx';
-import { Opening, Prose } from '../components/Markdown.tsx';
-import { DockKeys, Panel, ProblemRunner } from '../components/ProblemRunner.tsx';
-import { Scratch } from '../components/Scratch.tsx';
-import { FocusBand, Icon, Level, Link, MARK, Oval, Ovals, PenMark, Shell, blockAttr, plural } from '../components/ui.tsx';
+import { LoadError, Question, RunReview, RunStrip, Trend, clock, dateRu, marksOf, num, useNow, useSpent } from '../components/Exam.tsx';
+import { Icon, Link, MARK, Oval, Ovals, Shell, blockAttr, plural } from '../components/ui.tsx';
+import { Modes } from '../components/Modes.tsx';
 import { MOCKS, TOPICS } from '../content/syllabus.ts';
-import type { Letter, Problem } from '../content/types.ts';
-import { exists, problemsOf, topicOf, useProblems } from '../lib/content.ts';
+import { exists, poolOf, problemsOf, topicOf, useProblems } from '../lib/content.ts';
 import { MOCK_MS, activeRun, answerMock, deadline, endMock, endOf, finishedRuns, isOver, moreNeeded, nextOpen, pickMix, spendMock, tally } from '../lib/mock.ts';
-import { RANGES, type ProblemStatus } from '../lib/stats.ts';
+import { grade } from '../lib/archive.ts';
+import { RANGES } from '../lib/stats.ts';
 import { getState, update, useStore, type MockRun } from '../lib/store.ts';
 
 const MIX = 'mix';
 const nameOf = (set: string) => (set === MIX ? 'Сборный вариант' : `Вариант ${set.slice(5)}`);
-const num = (x: number) => String(x).replace('.', ',');
-const clock = (ms: number) => {
-  const s = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-};
-const dateRu = (t: number) => new Date(t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
-const marksOf = (r: MockRun): ProblemStatus[] => r.ids.map((id) => (r.answers[id] ? (r.answers[id].ok ? 'clean' : 'failed') : 'new'));
-
 function idsFor(set: string): string[] {
   if (set !== MIX) return problemsOf(set).map((p) => p.id);
   const now = Date.now();
   const last = new Map(getState().attempts.map((a) => [a.p, a.t]));
-  const pool = TOPICS.filter((t) => !t.optional).flatMap((t) => problemsOf(t.slug).map((p) => ({ ...p, topic: t.slug, block: t.block })));
   // Блоки чередуются так же, как в одном из готовых вариантов
   const like = MOCKS[Math.floor(Math.random() * MOCKS.length)]!;
-  return pickMix(pool, problemsOf(like).map((p) => topicOf(p.id).block), (id) => last.get(id), now, Math.random);
-}
-
-/** Перерисовывается каждую секунду, пока часы идут. */
-function useNow(live: boolean): number {
-  const [now, set] = useState(Date.now);
-  useEffect(() => {
-    if (!live) return;
-    const id = setInterval(() => set(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [live]);
-  return now;
+  return pickMix(poolOf(), problemsOf(like).map((p) => topicOf(p.id).block), (id) => last.get(id), now, Math.random);
 }
 
 /* ---- Начало ---- */
@@ -59,6 +36,7 @@ export function Train() {
   const dialog = useRef<HTMLDialogElement>(null);
   const run = activeRun(s, now);
   const done = finishedRuns(s, now);
+  const scores = [...done.map((r) => ({ t: r.start, score: tally(r).score })), ...s.papers.flatMap((p) => { const g = grade(p); return g ? [{ t: p.start, score: g.score }] : []; })].sort((a, b) => a.t - b.t);
   const start = () => {
     const t = Date.now();
     update((x) => ({ ...x, mocks: [...x.mocks, { start: t, set: chosen, ids: idsFor(chosen), answers: {}, spent: {} }] }));
@@ -74,6 +52,7 @@ export function Train() {
         </>
       }
     >
+      <Modes>
       <div className="sheet mock">
         <div className="stack stack--lg">
           <section className="stack">
@@ -108,6 +87,12 @@ export function Train() {
           {done.length > 0 && (
             <section className="stack">
               <h2 className="h-md">Твои попытки</h2>
+              {scores.length > 1 && (
+                <Trend
+                  items={scores.slice(-12).map((x) => ({ key: x.t, value: x.score, label: num(x.score) }))}
+                  goal={s.settings.cutoff} goalLabel={`порог ${num(s.settings.cutoff)}`} top={150} caption="Балл по попыткам вместе с вариантами из архива, последняя справа."
+                />
+              )}
               <ul className="runs">
                 {done.map((r) => {
                   const { score, ok, bad, skip } = tally(r);
@@ -131,6 +116,7 @@ export function Train() {
           ))}
         </ol>
       </div>
+      </Modes>
       <dialog ref={dialog} className="dialog" aria-labelledby="start-t">
         <h2 className="h-lg" id="start-t">{nameOf(chosen)}</h2>
         <p>Приготовь бумагу и карандаш. Часы пойдут сразу, паузы нет, даже если закрыть сайт.</p>
@@ -172,13 +158,11 @@ export function MockPage() {
   const good = Number.isInteger(i) && i >= 0 && i < run.ids.length;
   if (over) {
     if (n && (!good || live.current)) return <Navigate to={`/mock/${run.start}`} replace />;
-    return n ? <Review key={i} run={run} i={i} /> : <Result run={run} />;
+    return n ? <RunReview key={i} run={run} i={i} base={`/mock/${run.start}`} /> : <Result run={run} />;
   }
   if (!good) return <Navigate to={`/mock/${run.start}/${Math.max(0, nextOpen(run, -1)) + 1}`} replace />;
   return <Exam key={i} run={run} i={i} />;
 }
-
-const LoadError = () => <div className="stack"><h2 className="h-md">Задача не загрузилась</h2><p>Проверь интернет и обнови страницу.</p></div>;
 
 function Clock({ run }: { run: MockRun }) {
   const left = deadline(run) - useNow(true);
@@ -197,6 +181,7 @@ function Exam({ run, i }: { run: MockRun; i: number }) {
   const sheet = useRef<HTMLDialogElement>(null);
   const [ask, setAsk] = useState(false);
   const { ok, bad, skip } = tally(run);
+  const next = nextOpen(run, i);
   const go = (j: number) => nav(`/mock/${run.start}/${j + 1}`, { replace: true });
   const open = () => {
     setAsk(false);
@@ -207,22 +192,10 @@ function Exam({ run, i }: { run: MockRun; i: number }) {
     nav(ok + bad ? `/mock/${run.start}` : '/train', { replace: true });
   };
 
-  // Время на задачу копится при каждом заходе и останавливается на ответе
-  const from = useRef(Date.now());
-  const save = () => {
-    const now = Math.min(Date.now(), deadline(run));
-    const ms = now - from.current;
-    from.current = now;
-    if (ms > 0) update((s) => (s.mocks.find((r) => r.start === run.start)?.answers[id] ? s : spendMock(s, run.start, id, ms)));
-  };
-  useEffect(() => {
-    from.current = Date.now();
-    window.addEventListener('pagehide', save);
-    return () => {
-      window.removeEventListener('pagehide', save);
-      save();
-    };
-  }, [run.start, id]);
+  const { save } = useSpent(
+    (ms) => update((s) => (s.mocks.find((r) => r.start === run.start)?.answers[id] ? s : spendMock(s, run.start, id, ms))),
+    deadline(run),
+  );
 
   return (
     <Shell
@@ -242,7 +215,14 @@ function Exam({ run, i }: { run: MockRun; i: number }) {
       }
     >
       {error && <LoadError />}
-      {problem && <Question run={run} i={i} problem={problem} go={go} onSheet={open} onFinish={finish} onSpend={save} />}
+      {problem && (
+        <Question
+          run={run} i={i} problem={problem} skipLabel="Пропустить" nextLabel={next < 0 ? 'Узнать балл' : 'Дальше'} okText="Верно, +6" badText="Неверно, 0"
+          onSkip={() => (next === i || next < 0 ? open() : go(next))}
+          onAnswer={(k) => { save(); update((s) => answerMock(s, run.start, problem, k, Date.now())); }}
+          onNext={() => (next < 0 ? finish() : go(next))}
+        />
+      )}
       <dialog ref={sheet} className="dialog" aria-labelledby="sheet-t" onClose={() => document.querySelector('h1')?.focus({ preventScroll: true })}>
         <div className="between">
           <h2 className="h-lg" id="sheet-t">Бланк</h2>
@@ -279,88 +259,6 @@ function Exam({ run, i }: { run: MockRun; i: number }) {
         </div>
       </dialog>
     </Shell>
-  );
-}
-
-/** Вычеркнутое переживает уход с задачи: к пропущенным возвращаются. */
-const struck = new Map<string, ReadonlySet<Letter>>();
-/** Столько мс после ответа «Дальше» не срабатывает: второе касание не проскочит итог. */
-const SETTLE = 450;
-
-function Question({ run, i, problem, go, onSheet, onFinish, onSpend }: { run: MockRun; i: number; problem: Problem; go: (j: number) => void; onSheet: () => void; onFinish: () => void; onSpend: () => void }) {
-  const [picked, setPicked] = useState<Letter | null>(null);
-  const key = `${run.start}/${problem.id}`;
-  const [out, setOut] = useState<ReadonlySet<Letter>>(() => struck.get(key) ?? new Set());
-  const answeredAt = useRef(0);
-  const [strike, setStrike] = useState(false);
-  const nextBtn = useRef<HTMLButtonElement>(null);
-  const given = run.answers[problem.id];
-  const next = nextOpen(run, i);
-  const onward = () => {
-    if (Date.now() - answeredAt.current < SETTLE) return;
-    if (next < 0) onFinish();
-    else go(next);
-  };
-  const forward = () => (next === i || next < 0 ? onSheet() : go(next));
-
-  const toggleOut = (k: Letter) => {
-    if (given) return;
-    const x = new Set(out);
-    if (!x.delete(k)) x.add(k);
-    setOut(x);
-    struck.set(key, x);
-    if (picked === k) setPicked(null);
-  };
-  const pick = (k: Letter) => {
-    if (given) return;
-    if (out.has(k)) toggleOut(k);
-    setPicked(k);
-  };
-  const submit = () => {
-    if (!picked || given) return;
-    answeredAt.current = Date.now();
-    onSpend();
-    update((s) => answerMock(s, run.start, problem, picked, Date.now()));
-    setPicked(null);
-  };
-  useAnswerKeys({ picked, pick, toggleOut, submit });
-  useEffect(() => document.querySelector('h1')?.focus({ preventScroll: true }), []);
-  useEffect(() => {
-    if (given) nextBtn.current?.focus({ preventScroll: true });
-  }, [given]);
-
-  return (
-    <div className="work">
-      <div className="booklet">
-        <article className="problem">
-          <p className="problem-num" aria-hidden="true">{i + 1}</p>
-          <div className="problem-body problem-body--bare"><Prose src={problem.statement} lang="en" /></div>
-        </article>
-        <Scratch id={problem.id} reading={false} />
-      </div>
-      <div className={needRows(problem.options) ? 'dock dock--rows' : 'dock'}>
-        {/* Верный вариант до конца экзамена не показывается, поэтому answer здесь это данный ответ */}
-        <Choices
-          options={problem.options} answer={(given?.k ?? 'A') as Letter} picked={picked} out={out} wrong={new Set(given && !given.ok ? [given.k as Letter] : [])}
-          solved={!!given?.ok} locked={!!given} onTap={strike ? toggleOut : pick} onOut={toggleOut}
-        />
-        <div className="dock-actions">
-          {given ? (
-            <>
-              <p className={given.ok ? 'verdict verdict--ok' : 'verdict verdict--bad'} role="status"><PenMark ok={given.ok} />{given.ok ? 'Верно, +6' : 'Неверно, 0'}</p>
-              <button type="button" ref={nextBtn} className="btn btn--grow" onClick={onward}>{next < 0 ? 'Узнать балл' : 'Дальше'}</button>
-            </>
-          ) : (
-            <>
-              <button type="button" className="btn btn--line btn--strike" aria-pressed={strike} onClick={() => setStrike(!strike)}><Icon name="strike" /><span>Вычеркнуть</span></button>
-              <button type="button" className="btn btn--line" onClick={forward}>Пропустить</button>
-              <button type="button" className="btn btn--grow" disabled={!picked} onClick={submit}>Ответить</button>
-            </>
-          )}
-        </div>
-        {!given && <DockKeys />}
-      </div>
-    </div>
   );
 }
 
@@ -445,74 +343,10 @@ function Result({ run }: { run: MockRun }) {
         <section className="stack">
           <h2 className="h-md">Разбор</h2>
           {skip > 0 && <p>Пропущенные задачи можно решить здесь без часов. На балл это уже не влияет.</p>}
-          <ol className="strip">
-            {run.ids.map((id, i) => {
-              const p = data?.get(id);
-              const a = run.answers[id];
-              return (
-                <li key={id}>
-                  <Link className="strip-row" to={`/mock/${run.start}/${i + 1}`}>
-                    <span className="strip-n">{i + 1}</span>
-                    <Oval mark={MARK[marks[i]!]} seed={i} />
-                    {p ? <Opening statement={p.statement} /> : <span className="opening" />}
-                    <span className="strip-level">{run.spent[id] ? clock(run.spent[id]) : ''}</span>
-                    <span className="strip-status">{!a ? (later.has(id) ? 'пропуск, решена потом' : 'пропуск') : a.ok ? 'верно' : p ? `${a.k}, верно ${p.answer}` : 'ошибка'}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ol>
+          <RunStrip run={run} base={`/mock/${run.start}`} data={data} later={later} />
         </section>
         <div className="row"><Link className="btn" to="/train">К вариантам</Link></div>
       </div>
-    </Shell>
-  );
-}
-
-function Review({ run, i }: { run: MockRun; i: number }) {
-  const nav = useNavigate();
-  const { data, error } = useProblems(run.ids);
-  const id = run.ids[i]!;
-  const problem = data?.get(id);
-  const given = run.answers[id];
-  const last = i === run.ids.length - 1;
-  const onNext = () => nav(last ? `/mock/${run.start}` : `/mock/${run.start}/${i + 2}`, { replace: true, viewTransition: true });
-  const label = last ? 'К результату' : 'Следующая задача';
-  useEffect(() => document.querySelector('h1')?.focus({ preventScroll: true }), []);
-  return (
-    <Shell
-      title={`Разбор, задача ${i + 1}`} block={topicOf(id).block}
-      focus={<FocusBand back={`/mock/${run.start}`} backLabel="Назад к результату" title={`Разбор, ${i + 1} из ${run.ids.length}`} note={topicOf(id).ru} marks={marksOf(run)} at={i} />}
-    >
-      {error && <LoadError />}
-      {/* Пропущенную задачу можно спокойно решить сейчас, без часов */}
-      {problem && !given && <ProblemRunner problem={problem} mode="practice" last num={i + 1} nextLabel={label} onNext={onNext} />}
-      {problem && given && (
-        <div className="work">
-          <div className="booklet">
-            <article className="problem">
-              <p className="problem-num" aria-hidden="true">{i + 1}</p>
-              <div className="problem-body">
-                <Level n={problem.level} />
-                <Prose src={problem.statement} lang="en" />
-                {problem.figure && <div className="figure"><div className="figure-body"><Figure src={problem.figure} title="Чертёж к задаче" /></div></div>}
-              </div>
-            </article>
-            <section className="feedback">
-              {!given.ok && <Panel kind="bad" mark={false} title={`Неверно: ${given.k}`}><Prose src={problem.options.find((o) => o.key === given.k)?.mistake ?? ''} /></Panel>}
-              <Panel kind="solution" title={`Решение. Ответ ${problem.answer}`}><Prose src={problem.solution} /></Panel>
-            </section>
-            <Scratch id={problem.id} reading />
-          </div>
-          <div className={needRows(problem.options) ? 'dock dock--rows' : 'dock'}>
-            <Choices
-              options={problem.options} answer={problem.answer} picked={null} out={new Set()} wrong={new Set(given.ok ? [] : [given.k as Letter])}
-              solved={given.ok} locked onTap={() => undefined} onOut={() => undefined}
-            />
-            <div className="dock-actions"><button type="button" className="btn btn--grow" onClick={onNext}>{label}</button></div>
-          </div>
-        </div>
-      )}
     </Shell>
   );
 }

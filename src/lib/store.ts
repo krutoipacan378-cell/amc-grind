@@ -35,10 +35,40 @@ export interface MockRun {
   spent: Record<string, number>;
 }
 
+/** Набор задач на время: общее у экзамена и Speed Drill. */
+export type Run = Pick<MockRun, 'start' | 'ids' | 'answers' | 'spent'>;
+
+/** Speed Drill. Закончен, когда у каждой задачи есть ответ; «не знаю» это k: ''. */
+export interface SpeedRun extends Run {
+  /** Цель, минут на задачу. */
+  goal: number;
+}
+
+/** Серия ситуаций «решать или пропустить». */
+export interface SkipRun {
+  t: number;
+  ok: number;
+  n: number;
+}
+
+/** Настоящий вариант прошлых лет: сами задачи на AoPS, здесь только бланк. */
+export interface Paper {
+  /** 2019A, 2021FB, 2000. */
+  id: string;
+  start: number;
+  end?: number;
+  /** Номер задачи: буква. */
+  marks: Record<string, string>;
+  /** 25 букв официальных ответов, их вставляет сам ученик. */
+  key?: string;
+}
+
 export interface Settings {
   theme: 'auto' | 'light' | 'dark';
   autoNext: boolean;
   cutoff: number;
+  /** Speed Drill: минут на задачу. */
+  speedGoal: number;
 }
 
 export interface State {
@@ -47,6 +77,11 @@ export interface State {
   reviews: Record<string, Review>;
   read: Record<string, { notes?: boolean; tricks?: boolean }>;
   mocks: MockRun[];
+  speeds: SpeedRun[];
+  skips: SkipRun[];
+  papers: Paper[];
+  /** Когда прогресс последний раз скачан файлом. */
+  saved?: number;
   /** Последняя открытая тема, для кнопки «Продолжить». */
   last?: string;
   settings: Settings;
@@ -61,21 +96,35 @@ export const emptyState = (): State => ({
   reviews: {},
   read: {},
   mocks: [],
-  settings: { theme: 'auto', autoNext: true, cutoff: 100 },
+  speeds: [],
+  skips: [],
+  papers: [],
+  settings: { theme: 'auto', autoNext: true, cutoff: 100, speedGoal: 3 },
 });
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MODES = ['practice', 'review', 'mock', 'speed'];
 
-function isRun(r: unknown): r is MockRun {
+const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+const isEnd = (x: unknown) => x === undefined || isNum(x);
+
+function isRun(r: unknown): r is Run & Record<string, unknown> {
   return (
-    isObj(r) && typeof r.start === 'number' && typeof r.set === 'string' && (r.end === undefined || typeof r.end === 'number') &&
+    isObj(r) && isNum(r.start) &&
     Array.isArray(r.ids) && r.ids.length > 0 && r.ids.every((x) => typeof x === 'string') &&
     isObj(r.answers) && Object.entries(r.answers).every(([id, a]) => (r.ids as string[]).includes(id) && isObj(a) && typeof a.k === 'string' && typeof a.ok === 'boolean') &&
     isObj(r.spent) && Object.values(r.spent).every((x) => typeof x === 'number')
   );
 }
+
+const isMock = (r: unknown): r is MockRun => isRun(r) && typeof r.set === 'string' && isEnd(r.end);
+const isSpeed = (r: unknown): r is SpeedRun => isRun(r) && isNum(r.goal);
+const isSkip = (r: unknown): r is SkipRun => isObj(r) && isNum(r.t) && isNum(r.ok) && isNum(r.n);
+const isPaper = (r: unknown): r is Paper =>
+  isObj(r) && typeof r.id === 'string' && isNum(r.start) && isEnd(r.end) &&
+  isObj(r.marks) && Object.values(r.marks).every((k) => typeof k === 'string' && /^[A-E]$/.test(k)) &&
+  (r.key === undefined || (typeof r.key === 'string' && /^[A-E]{25}$/.test(r.key)));
 
 /** Разбирает сохранение или импортированный файл. null, если это не прогресс AMC Grind. */
 export function parseState(raw: unknown): State | null {
@@ -94,9 +143,10 @@ export function parseState(raw: unknown): State | null {
     if (!isObj(r) || typeof r.step !== 'number' || !(r.step in INTERVALS) || typeof r.due !== 'string' || !DAY.test(r.due)) return null;
     reviews[id] = { step: r.step, due: r.due, ...(r.done === true ? { done: true } : {}) };
   }
-  // В старых сохранениях экзаменов ещё нет
-  const mocks = raw.mocks ?? [];
-  if (!Array.isArray(mocks) || !mocks.every(isRun)) return null;
+  // В старых сохранениях этих списков ещё нет
+  const { mocks = [], speeds = [], skips = [], papers = [] } = raw;
+  const all = <T,>(xs: unknown, is: (x: unknown) => x is T): xs is T[] => Array.isArray(xs) && xs.every(is);
+  if (!all(mocks, isMock) || !all(speeds, isSpeed) || !all(skips, isSkip) || !all(papers, isPaper)) return null;
   const read: State['read'] = {};
   for (const [slug, r] of Object.entries(raw.read)) if (isObj(r)) read[slug] = { notes: r.notes === true, tricks: r.tricks === true };
   return {
@@ -105,11 +155,16 @@ export function parseState(raw: unknown): State | null {
     reviews,
     read,
     mocks,
+    speeds,
+    skips,
+    papers,
+    ...(isNum(raw.saved) ? { saved: raw.saved } : {}),
     ...(typeof raw.last === 'string' ? { last: raw.last } : {}),
     settings: {
       theme: s.theme === 'light' || s.theme === 'dark' ? s.theme : 'auto',
       autoNext: typeof s.autoNext === 'boolean' ? s.autoNext : base.settings.autoNext,
       cutoff: typeof s.cutoff === 'number' && s.cutoff >= 0 && s.cutoff <= 150 ? s.cutoff : base.settings.cutoff,
+      speedGoal: s.speedGoal === 2 ? 2 : 3,
     },
   };
 }
@@ -143,6 +198,12 @@ export function applyAttempt(s: State, a: Attempt): State {
     };
   }
   return { ...s, attempts: [...s.attempts, a], reviews };
+}
+
+/** Ответ в наборе на время. Ошибка идёт в повторение, даже если эту задачу сегодня уже решали. */
+export function applyTimed(s: State, mode: 'mock' | 'speed', p: { id: string; level: number }, k: string, ok: boolean, ms: number, now: number): State {
+  const next = applyAttempt(s, { p: p.id, level: p.level, t: now, clean: ok, solved: ok, ms, mode, ...(ok || !k ? {} : { wrong: k }) });
+  return ok ? next : { ...next, reviews: { ...next.reviews, [p.id]: { step: 0, due: addDays(dayOf(now), INTERVALS[0]!) } } };
 }
 
 /** Верный ответ найден после ошибки, без открытого решения. */

@@ -264,8 +264,100 @@ await go(`/mock/${bell}/2`); await page.waitForSelector('.clock[data-low]');
 await page.waitForSelector('.result-num', { timeout: 8000 });
 assert.match(await text('.band-head'), /Время вышло/);
 
+// 7а. Speed Drill: время копится, «не знаю» окончательно, набор переживает перезагрузку, итог и разбор
+const all = new Map([...Object.values(content), ...Object.values(mocks)].flatMap((c) => c.problems.map((p) => [p.id, p])));
+await go('/train/speed');
+await click('2 минуты'); await click('Начать, 10');
+await page.waitForFunction(() => location.hash.startsWith('#/speed/') && document.querySelector('.choice'));
+const drill = (await saved()).speeds.at(-1);
+assert.deepEqual([drill.goal, new Set(drill.ids).size], [2, 10]);
+assert.ok(drill.ids.every((id) => all.get(id).level <= 10));
+const onDrill = (n) => page.waitForFunction((n) => document.querySelector('.band-title')?.textContent === `${n} из 10` && document.querySelector('.problem-num')?.textContent === String(n), {}, n);
+for (let i = 0; i < 10; i++) {
+  await onDrill(i + 1);
+  const p = all.get(drill.ids[i]);
+  if (i === 1) await click('Не знаю');
+  else { await choose(i === 2 ? wrongOf(p) : p.answer); await tick(); await click('Ответить'); }
+  await tick();
+  assert.match(await text('.verdict'), i === 1 ? /Не решена/ : i === 2 ? /Неверно/ : /Верно/);
+  if (i === 3) { await page.reload(); await onDrill(5); continue; }
+  await settle(); await click(i === 9 ? 'Итог' : 'Дальше');
+}
+await page.waitForSelector('.result-num');
+assert.match(await text('h1'), /В темпе 8 из 10/);
+await page.waitForFunction(() => document.querySelectorAll('.strip-status')[1].textContent === 'не решена');
+st = await saved();
+assert.ok(st.reviews[drill.ids[1]] && st.reviews[drill.ids[2]]);
+assert.ok(st.speeds[0].spent[drill.ids[0]] > 100);
+await page.evaluate(() => document.querySelectorAll('.strip-row')[1].click()); await page.waitForSelector('.panel--solution');
+await shot('speed-review-375');
+
+// 7б. Решать или пропустить: десять ситуаций с объяснением
+await go('/train/skip'); await click('Начать');
+for (let i = 0; i < 10; i++) {
+  await page.waitForFunction((n) => document.querySelector('.situation .problem-num')?.textContent === String(n), {}, i + 1);
+  await page.evaluate((i) => document.querySelectorAll('.duel button')[i % 2].click(), i); await tick();
+  assert.match(await text('.situation .panel'), /(Верно|Невыгодно)[\s\S]+\d/);
+  if (i < 2) await shot(`skip-${i}-375`);
+  await click(i === 9 ? 'Итог' : 'Следующая');
+}
+await page.waitForSelector('.result-num');
+await shot('skip-end-375');
+const series = (await saved()).skips;
+assert.deepEqual([series.length, series[0].n, String(series[0].ok)], [1, 10, await text('.result-num')]);
+
+// 7в. Вперемешку: задачи только из начатых тем
+await go('/train/mix'); await click('Начать, 7');
+await page.waitForSelector('.choice');
+assert.match(await text('h1'), /Вперемешку, 1 из [1-7]$/);
+assert.equal(await page.$('.band-left'), null, 'название темы подсказывает приём');
+
+// 7г. Архив: бланк на 75 минут, вставленные ответы, балл
+await go('/train/archive');
+assert.equal(await page.$$eval('.year', (e) => e.length), 54);
+await page.evaluate(() => document.querySelector('.year[href$="2019A"]').click());
+await page.waitForFunction(() => location.hash === '#/paper/2019A');
+assert.equal(await page.$eval('.steps a', (a) => a.href), 'https://artofproblemsolving.com/wiki/index.php/2019_AMC_10A_Problems');
+await click('Начать, 75'); await page.waitForSelector('.answers');
+const mark = (n, k) => page.evaluate((n, k) => document.querySelectorAll('.answers li')[n - 1].querySelectorAll('button')['ABCDE'.indexOf(k)].click(), n, k);
+await mark(1, 'A'); await tick(); await mark(2, 'C'); await tick(); await mark(3, 'C'); await tick(); await mark(4, 'D'); await tick(); await mark(4, 'D'); await tick();
+await page.reload(); await page.waitForSelector('.answers');
+assert.match(await text(), /Отмечено 3 из 25/);
+await shot('paper-375');
+await page.evaluate(() => document.querySelector('.band .btn').click()); await tick(); await click('Сдать бланк');
+await page.waitForSelector('textarea');
+await page.type('textarea', 'A B C'); await click('Посчитать'); await tick();
+assert.match(await text('.alert'), /нашлось 3/);
+await page.$eval('textarea', (e) => e.select()); await page.type('textarea', 'ABCDE'.repeat(5)); await click('Посчитать');
+await page.waitForSelector('.result-num');
+assert.equal(await text('.result-num'), '45');
+await shot('paper-done-375');
+await go('/train/archive');
+assert.match(await text('.year[href$="2019A"]'), /45/);
+
+// 7д. Без интернета открывается и та тема, в которую ещё не заходили (только собранная версия)
+if ((await page.evaluate(() => fetch('./sw.js').then((r) => r.headers.get('content-type')))).includes('javascript')) {
+  await page.evaluate(() => navigator.serviceWorker.ready.then((r) => r.active.state === 'activated' || new Promise((f) => r.active.addEventListener('statechange', f))));
+  await page.reload();
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  const cut = async (offline) => {
+    await page.setOfflineMode(offline);
+    const sw = await browser.waitForTarget((x) => x.type() === 'service_worker');
+    const cdp = await sw.createCDPSession();
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  };
+  const before = errors.length;
+  await cut(true);
+  await page.reload(); await page.waitForSelector('main > *');
+  await go('/topic/ge-volumes/notes'); await page.waitForSelector('.notes .katex');
+  await go('/formulas/nt'); await page.waitForSelector('.fx');
+  await cut(false);
+  errors.length = before; // браузер сам пишет в консоль о потерянной сети
+}
+
 // 8. Все экраны: нет горизонтальной прокрутки, ошибок KaTeX и мелких кнопок
-const routes = ['/', '/map', ...['counting', 'probability', 'nt', 'al', 'ge'].map((x) => `/formulas/${x}`), '/train', '/mistakes', '/more', '/glossary',
+const routes = ['/', '/map', ...['counting', 'probability', 'nt', 'al', 'ge'].map((x) => `/formulas/${x}`), '/train', '/train/speed', '/train/skip', '/train/mix', '/train/archive', '/paper/2021FA', '/mistakes', '/more', '/glossary',
   ...Object.entries(content).flatMap(([s, c]) => [
     ...['notes', 'tricks', 'practice', 'summary'].map((x) => `/topic/${s}/${x}`),
     ...c.problems.map((_, i) => `/topic/${s}/practice/${i + 1}`),
@@ -279,8 +371,14 @@ const progress = await page.evaluate((past, running, a, b) => {
   const run = (start, ps, extra) => ({ start, ids: ps.map((p) => p.id), spent: Object.fromEntries(ps.map((p, i) => [p.id, 1e4 * (i + 3)])), ...extra });
   const answers = Object.fromEntries(a.filter((_, i) => i % 4 !== 2).map((p, i) => [p.id, i % 3 ? { k: p.answer, ok: true } : { k: p.answer === 'C' ? 'D' : 'C', ok: false }]));
   s.mocks = [run(past, a, { set: 'mock-1', end: past + 71 * 6e4, answers }), run(running, b, { set: 'mock-2', answers: { [b[1].id]: { k: 'A', ok: false }, [b[3].id]: { k: b[3].answer, ok: true } } })];
+  // Несколько прошлых наборов: виден график
+  const d = s.speeds[0];
+  s.speeds.push(...[1, 2, 3, 4].map((i) => ({ ...d, start: d.start - i * 2 * 864e5, spent: Object.fromEntries(d.ids.map((id, j) => [id, (60 + 25 * i + 9 * j) * 1000])) })));
+  s.papers.push({ ...s.papers[0], id: '2015B', start: past - 9 * 864e5, end: past - 9 * 864e5 + 1e6 }, { id: '2016A', start: running - 1000, marks: { 1: 'A', 2: 'B' } });
   return JSON.stringify(s);
 }, past, running, exam, mocks['mock-2'].problems);
+const pr = JSON.parse(progress);
+routes.push(`/speed/${pr.speeds[0].start}`, `/speed/${pr.speeds[0].start}/2`, ...pr.papers.map((p) => `/paper/${p.start}`));
 routes.push(`/mock/${past}`, ...exam.flatMap((_, i) => [`/mock/${past}/${i + 1}`, `/mock/${running}/${i + 1}`]));
 const check = async (own, w, dark, part) => {
   const p = await own.newPage();
@@ -306,7 +404,7 @@ const check = async (own, w, dark, part) => {
         document.querySelector('.katex-error') && 'ошибка KaTeX',
         ...all('.formula-main, .formula-plain, .choice-value').filter((e) => e.scrollWidth > e.clientWidth + 2) // хвост знака корня выступает на 2px, ничего не обрезая
           .map((e) => `формула шире на ${e.scrollWidth - e.clientWidth}px: ${e.textContent.slice(0, 40)}`),
-        ...all('main button, main a.btn, .nav a').filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5 && e.textContent !== 'AMC Grind')
+        ...all('main button, main a.btn, main a.year, main a.tab, .nav a').filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5 && e.textContent !== 'AMC Grind')
           .map((e) => `мелкая кнопка: ${e.textContent}`),
       ].filter(Boolean);
     });

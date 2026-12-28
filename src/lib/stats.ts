@@ -38,6 +38,28 @@ export function accuracy(attempts: Attempt[]) {
   });
 }
 
+/** Для прогноза хватает стольких ответов в каждой группе номеров. */
+export const ENOUGH = 8;
+
+/**
+ * Ожидаемый балл из 150 по последним ответам. Где верный ответ реже 1 из 4, выгоднее пропуск: 1,5 балла.
+ * Повторения не считаются: эти задачи уже знакомы.
+ */
+export function forecast(attempts: Attempt[]): { score: number } | { need: { key: string; left: number }[] } {
+  const parts = RANGES.map((r) => {
+    const xs = attempts.filter((a) => a.mode !== 'review' && a.level >= r.from && a.level <= r.to).slice(-40);
+    return { r, n: xs.length, p: xs.length ? xs.filter((a) => a.clean).length / xs.length : 0 };
+  });
+  const need = parts.filter((x) => x.n < ENOUGH).map((x) => ({ key: x.r.key, left: ENOUGH - x.n }));
+  if (need.length) return { need };
+  return { score: Math.round(parts.reduce((sum, { r, p }) => sum + (r.to - r.from + 1) * Math.max(6 * p, 1.5), 0)) };
+}
+
+/** Сколько баллов в среднем приносит ответ на экзамене: сравнивать с 1,5 за пропуск. */
+export function mockValue(attempts: Attempt[]) {
+  return accuracy(attempts.filter((a) => a.mode === 'mock')).map((x) => ({ ...x, value: x.total ? (6 * x.ok) / x.total : null }));
+}
+
 /** Дней подряд. Сегодня ещё не занимался: серия держится со вчера. */
 export function streak(attempts: Attempt[], today: string): { days: number; todayDone: boolean } {
   const set = new Set(attempts.map((a) => dayOf(a.t)));

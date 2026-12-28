@@ -86,7 +86,7 @@ export const blockAttr: Record<BlockId, string> = { cp: 'cp', nt: 'nt', al: 'al'
 const NAV = [
   ['/', 'today', 'Сегодня'],
   ['/map', 'map', 'Карта'],
-  ['/train', 'exam', 'Экзамен'],
+  ['/train', 'exam', 'Режимы'],
   ['/formulas', 'formulas', 'Формулы'],
   ['/mistakes', 'errors', 'Ошибки'],
   ['/more', 'more', 'Ещё'],
@@ -121,7 +121,7 @@ export function Shell({ title, block, focus, head, flat, children }: ShellProps)
   const s = useStore();
   const { pathname } = useLocation();
   // Экраны без своего пункта меню подсвечивают тот, из которого открываются
-  const here = pathname.startsWith('/topic/') ? '/map' : pathname.startsWith('/mock/') ? '/train' : pathname === '/glossary' ? '/more' : '';
+  const here = pathname.startsWith('/topic/') ? '/map' : /^\/(mock|speed|paper)\//.test(pathname) ? '/train' : pathname === '/glossary' ? '/more' : '';
   const today = dayOf(Date.now());
   const due = dueReviews(s, today).length;
   const { left } = weeks(s.attempts, today);

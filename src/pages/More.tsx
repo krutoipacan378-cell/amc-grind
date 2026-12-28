@@ -12,6 +12,7 @@ export function More() {
   const set = (p: Partial<Settings>) => update((x) => ({ ...x, settings: { ...x.settings, ...p } }));
 
   const save = () => {
+    update((x) => ({ ...x, saved: Date.now() }));
     const url = URL.createObjectURL(new Blob([JSON.stringify(getState(), null, 1)], { type: 'application/json' }));
     const a = Object.assign(document.createElement('a'), { href: url, download: `amc-grind-${dayOf(Date.now())}.json` });
     a.click();
@@ -42,7 +43,7 @@ export function More() {
 
       <section className="more-set stack">
         <h2 className="h-lg">Прогресс</h2>
-        <p>Хранится только в этом браузере. Чтобы перенести на другое устройство, скачай файл здесь и загрузи там.</p>
+        <p>Хранится только в этом браузере. Чтобы перенести на другое устройство, скачай файл здесь и загрузи там.{s.saved && ` Последний файл: ${new Date(s.saved).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}.`}</p>
         <div className="row">
           <button type="button" className="btn" onClick={save}>Скачать файл</button>
           <button type="button" className="btn btn--line" onClick={() => file.current?.click()}>Загрузить из файла</button>
@@ -56,6 +57,11 @@ export function More() {
           />
         </div>
         <div role="status">{msg && <div className={msg.ok ? 'alert alert--ok' : 'alert'}><p>{msg.text}</p></div>}</div>
+      </section>
+
+      <section className="more-set stack">
+        <h2 className="h-lg">На телефон</h2>
+        <p>Добавь сайт на домашний экран: он откроется как приложение и будет работать без интернета. На iPhone в Safari: «Поделиться», затем «На экран „Домой“». На Android в Chrome: меню, «Добавить на главный экран». На iPhone так ещё и надёжнее: прогресс сайтов, которые долго не открывали, Safari может стереть. Если уже занимался в браузере, перенеси прогресс файлом.</p>
       </section>
 
       <section className="more-set">

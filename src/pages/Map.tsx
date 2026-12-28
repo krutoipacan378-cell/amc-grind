@@ -2,8 +2,8 @@ import { useState, type CSSProperties, type MouseEvent } from 'react';
 import { Icon, Link, Oval, Ovals, Shell, blockAttr } from '../components/ui.tsx';
 import { BLOCKS, TOPICS } from '../content/syllabus.ts';
 import { isReady, problemsOf } from '../lib/content.ts';
-import { accuracy, mastery, statusOf } from '../lib/stats.ts';
-import { useStore } from '../lib/store.ts';
+import { accuracy, forecast, mastery, statusOf } from '../lib/stats.ts';
+import { useStore, type State } from '../lib/store.ts';
 import { Streak } from './Today.tsx';
 
 /** Кружки закрашиваются по очереди один раз за сеанс, дальше карта открывается сразу. */
@@ -14,6 +14,20 @@ const fly = (e: MouseEvent<HTMLElement>) => {
   document.querySelector('h1')!.style.viewTransitionName = 'none';
   e.currentTarget.querySelector<HTMLElement>('.topic-name')!.style.viewTransitionName = 'title';
 };
+
+/** Ожидаемый балл: ориентир, а не обещание, практика идёт без часов. */
+function Forecast({ s }: { s: State }) {
+  const f = forecast(s.attempts);
+  if ('need' in f) {
+    return <p>Прогноз балла появится, когда наберутся ответы: {f.need.map((x) => `#${x.key} ещё ${x.left}`).join(', ')}.</p>;
+  }
+  const { cutoff } = s.settings;
+  return (
+    <p>
+      Прогноз балла на AMC 10: <b>около {f.score}</b> из 150, {f.score >= cutoff ? `порог ${cutoff} пройден` : `до порога ${cutoff} не хватает ${cutoff - f.score}`}. Считается по последним ответам, без поправки на время, поэтому на экзамене обычно меньше.
+    </p>
+  );
+}
 
 export function MapPage() {
   const s = useStore();
@@ -86,6 +100,7 @@ export function MapPage() {
               </div>
             ))}
           </div>
+          <Forecast s={s} />
           <p className="muted small">Чисто: с первой попытки и без подсказки. Тема освоена от 80%. Темы для AMC 12 в счёт не входят.</p>
         </section>
         <Streak s={s} />

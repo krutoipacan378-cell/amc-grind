@@ -1,9 +1,9 @@
 import type { BlockId } from '../content/syllabus.ts';
 import type { Letter } from '../content/types.ts';
-import { INTERVALS, addDays, applyAttempt, dayOf, type MockRun, type State } from './store.ts';
+import { applyTimed, type MockRun, type State } from './store.ts';
 
 export const MOCK_MS = 75 * 60_000;
-const FORTNIGHT = 14 * 864e5;
+export const FORTNIGHT = 14 * 864e5;
 
 /** Часы идут по настоящему времени: закрытая вкладка их не останавливает. */
 export const deadline = (r: MockRun) => r.start + MOCK_MS;
@@ -48,9 +48,7 @@ export function answerMock(s: State, start: number, p: { id: string; level: numb
   if (!run || isOver(run, now) || !run.ids.includes(p.id) || run.answers[p.id]) return s;
   const ok = k === p.answer;
   const next = edit(s, start, (r) => ({ ...r, answers: { ...r.answers, [p.id]: { k, ok } } }));
-  const s2 = applyAttempt(next, { p: p.id, level: p.level, t: now, clean: ok, solved: ok, ms: run.spent[p.id] ?? 0, mode: 'mock', ...(ok ? {} : { wrong: k }) });
-  // Ошибка на экзамене идёт в повторение, даже если эту задачу сегодня уже решали
-  return ok ? s2 : { ...s2, reviews: { ...s2.reviews, [p.id]: { step: 0, due: addDays(dayOf(now), INTERVALS[0]!) } } };
+  return applyTimed(next, 'mock', p, k, ok, run.spent[p.id] ?? 0, now);
 }
 
 export const spendMock = (s: State, start: number, id: string, ms: number): State =>

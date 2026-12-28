@@ -690,6 +690,74 @@ a.topic:focus-visible { outline-offset: -3px; }
 }
 @media (max-width: 759px) { .tabs--scroll .tab { flex: none; padding-inline: 14px; } }
 
+.between--mid { align-items: center; }
+@media (max-width: 899px) { .app--focus .main > .sheet { padding-block: 0; border: 0; } }
+/* ---------- Режимы: скорость, пропуски, архив ---------- */
+.clock small { font-size: .62em; opacity: .85; }
+.runs .of { display: inline; font-size: .6em; color: inherit; }
+.field-row--plain { justify-content: flex-start; padding-block: 0; }
+.trend { max-width: var(--w-read); }
+.trend-plot { position: relative; display: flex; align-items: flex-end; gap: clamp(4px, 1.2vw, 12px); height: 11rem; margin-top: var(--s-5); border-bottom: var(--bw) solid var(--form); }
+.trend-bar { flex: 1 1 0; max-width: 3.5rem; min-height: 3px; background: var(--lead); }
+.trend-bar span { display: block; position: relative; z-index: 1; width: fit-content; margin: -1.6rem auto 0; padding-inline: 2px; background: var(--sheet); font: 800 1.25rem/1 var(--font-head); font-style: normal; white-space: nowrap; }
+.trend-goal { position: absolute; inset-inline: 0; height: 0; border-top: 2px dashed var(--form); }
+.trend-goal span { position: absolute; right: 0; bottom: 3px; padding-inline: 4px; background: var(--sheet); color: var(--form); font: 700 var(--fs-xs)/1.2 var(--font-ui); }
+.trend figcaption { margin-top: var(--s-2); }
+
+.bars--ev { max-width: 34rem; }
+.bars--ev .bar-track { position: relative; }
+.bars--ev em { position: absolute; top: -6px; bottom: -6px; width: 0; border-left: 3px solid var(--form); }
+.rules { display: grid; gap: var(--s-3); padding-left: 1.2em; list-style: disc; }
+.rules li::marker { color: var(--form); }
+.situation { display: grid; gap: var(--s-5) var(--s-6); grid-template-columns: minmax(0, 1fr); }
+.situation .problem-num { position: static; min-width: 1.1em; }
+.situation-text { max-width: 36em; font: 400 var(--fs-problem)/1.5 var(--font-text); text-wrap: pretty; }
+.situation .btn { scroll-margin-bottom: calc(var(--h-nav) + 1.5rem); }
+@media (max-width: 899px) { .situation { gap: var(--s-4); } .situation .problem-num { display: none; } }
+.duel { display: grid; gap: var(--s-3); max-width: 36rem; }
+.duel .btn { min-height: 62px; font-size: 1.1875rem; }
+.weak--text h3 { font: 700 1.375rem/1.1 var(--font-head); }
+@media (min-width: 600px) { .duel { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 900px) { .situation { grid-template-columns: 9rem minmax(0, 1fr); } .situation .problem-num { font-size: 12rem; } }
+
+.steps { display: grid; gap: var(--s-4); counter-reset: step; }
+.steps li { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); align-items: start; counter-increment: step; }
+.steps li::before { content: counter(step); grid-row: 1 / 3; font: 800 var(--fh-lg)/.85 var(--font-head); color: var(--form); }
+.steps li > :first-child { justify-self: start; min-height: 0; }
+.steps li > span { color: var(--lead-2); }
+.years { display: grid; gap: 0 2.5rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); border-top: var(--bw) solid var(--form); }
+.years li { display: grid; grid-template-columns: minmax(0, 1fr) 5.75rem 5.75rem; align-items: center; gap: var(--s-2); padding-block: var(--s-2); border-bottom: 1px solid var(--rule); }
+.year { display: grid; justify-items: center; align-content: center; min-height: 54px; border: 1.5px solid var(--form); border-radius: 50%; color: var(--form); text-decoration: none; line-height: 1.1; }
+.year b { font: 800 1.375rem/1 var(--font-head); }
+.year span { font-size: var(--fs-xs); }
+.year:hover { background: var(--form-mid); }
+.year[data-done] { background: var(--lead); border-color: var(--lead); color: var(--on-lead); }
+.answers { display: grid; gap: 0 3rem; }
+.answers li { display: flex; align-items: center; min-height: 48px; }
+.answers li:nth-child(odd) { background: var(--form-soft); }
+.answers b { flex: none; width: 2.25rem; font: 800 1.625rem/1 var(--font-head); color: var(--form); text-align: center; }
+.answers button { flex: 0 1 52px; display: grid; place-items: center; min-width: 0; min-height: 48px; padding: 0; border: 0; background: none; color: var(--form); }
+.answers button span { display: grid; place-items: center; width: 40px; height: 27px; border: 1.5px solid currentColor; border-radius: 50%; font: 700 .9375rem/1 var(--font-ui); }
+.answers button:hover:not(:disabled) span { background: var(--form-mid); }
+.answers button:focus-visible { outline-offset: -4px; }
+.answers button:disabled { cursor: default; }
+.answers button[aria-pressed="true"] span { background: var(--lead); border-color: var(--lead); color: var(--on-lead); }
+.answers button[data-right] span { outline: 3px solid var(--pen-ok); outline-offset: 1px; }
+.answers em { margin-left: auto; padding-right: var(--s-2); font-style: normal; font-weight: 600; font-size: var(--fs-xs); color: var(--lead-2); }
+.answers em[data-state="ok"] { color: var(--pen-ok); }
+.answers em[data-state="bad"] { color: var(--pen-bad); }
+@media (max-width: 359px) { .answers b { width: 1.75rem; } .answers button span { width: 34px; } .years li { grid-template-columns: minmax(0, 1fr) 5rem 5rem; } }
+@media (min-width: 760px) { .answers { grid-auto-flow: column; grid-template-rows: repeat(13, auto); justify-content: start; grid-template-columns: repeat(2, minmax(0, 25rem)); } }
+textarea.field { font-family: var(--font-ui); resize: vertical; }
+
+.plan ul { margin-top: var(--s-3); border-top: var(--bw) solid var(--form); }
+.plan a { display: grid; grid-template-columns: 34px minmax(0, 15rem) minmax(0, 1fr); align-items: center; gap: 0 var(--s-4); min-height: 58px; padding: var(--s-1) var(--s-3); border-bottom: 1px solid var(--rule); color: var(--lead); text-decoration: none; }
+.plan a:hover { background: var(--form-mid); }
+.plan .oval { width: 34px; }
+.plan b { font: 700 1.5rem/1.05 var(--font-head); }
+.plan span { color: var(--lead-2); }
+@media (max-width: 599px) { .plan a { grid-template-columns: 34px minmax(0, 1fr); padding-inline: 0; } .plan a > span { grid-column: 2; } }
+
 /* ---------- 11. Диалог, печать ---------- */
 .dialog { width: 100%; max-width: none; margin: auto 0 0; padding: var(--s-5) var(--gutter) calc(var(--s-5) + var(--safe-b)); border: 0; border-top: var(--bw) solid var(--form); background: var(--sheet); color: var(--lead); }
 .dialog::backdrop { background: var(--scrim); }
@@ -723,4 +791,12 @@ a.topic:focus-visible { outline-offset: -3px; }
   .formula, .trick, .fx { break-inside: avoid; }
   .jump, .search { display: none; }
   .fx-group h2 { break-after: avoid; }
+}
+
+/* Вкладка режима на широком экране: слева что делать, справа как идут дела */
+.duo { display: grid; gap: var(--s-6); }
+.duo > * { min-width: 0; }
+@media (min-width: 1000px) {
+  .duo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s-7); align-items: start; }
+  .duo-wide { grid-column: 1 / -1; }
 }

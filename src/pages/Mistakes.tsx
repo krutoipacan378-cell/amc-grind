@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Opening } from '../components/Markdown.tsx';
 import { ProblemRunner } from '../components/ProblemRunner.tsx';
-import { FocusBand, Link, Oval, Ovals, Shell, blockAttr, plural } from '../components/ui.tsx';
-import { exists, problemsOf, slugOf, topicOf, useTopic } from '../lib/content.ts';
+import { Modes } from '../components/Modes.tsx';
+import { FocusBand, Link, MARK, Oval, Ovals, Shell, blockAttr, plural } from '../components/ui.tsx';
+import { exists, poolOf, problemsOf, slugOf, topicOf, useTopic } from '../lib/content.ts';
+import { MIX_N, pickWeak } from '../lib/speed.ts';
 import { dueReviews, statusOf } from '../lib/stats.ts';
 import { INTERVALS, dayOf, useStore } from '../lib/store.ts';
 
@@ -106,10 +108,11 @@ export function ReviewRun() {
       </Shell>
     );
   }
-  return <ReviewOne key={id} id={id} i={i} queue={queue} onNext={() => setI(i + 1)} />;
+  return <ReviewOne key={id} id={id} i={i} queue={queue} mode="review" onNext={() => setI(i + 1)} />;
 }
 
-function ReviewOne({ id, i, queue, onNext }: { id: string; i: number; queue: string[]; onNext: () => void }) {
+function ReviewOne({ id, i, queue, mode, onNext }: { id: string; i: number; queue: string[]; mode: 'review' | 'practice'; onNext: () => void }) {
+  const mix = mode === 'practice';
   const s = useStore();
   const slug = slugOf(id);
   const meta = topicOf(id);
@@ -119,11 +122,68 @@ function ReviewOne({ id, i, queue, onNext }: { id: string; i: number; queue: str
   const last = i === total - 1;
   return (
     <Shell
-      title="Повторение" block={meta.block}
-      focus={<FocusBand back="/mistakes" backLabel="Назад к ошибкам" title={`Повторение, ${i + 1} из ${total}`} note={meta.ru} marks={queue.map((q, j) => (j < i ? statusOf(s, q) : 'new'))} at={i} />}
+      title={mix ? 'Вперемешку' : 'Повторение'} block={mix ? undefined : meta.block}
+      focus={<FocusBand back={mix ? '/train' : '/mistakes'} backLabel={mix ? 'Назад к режимам' : 'Назад к ошибкам'} title={`${mix ? 'Вперемешку' : 'Повторение'}, ${i + 1} из ${total}`} note={mix ? undefined : meta.ru} marks={queue.map((q, j) => (j < i ? statusOf(s, q) : 'new'))} at={i} />}
     >
       {error && <div className="stack"><h2 className="h-md">Задача не загрузилась</h2><p>Проверь интернет и обнови страницу.</p></div>}
-      {problem && <ProblemRunner problem={problem} mode="review" last={last} num={i + 1} nextLabel={last ? 'Закончить' : 'Следующая задача'} onNext={onNext} />}
+      {problem && <ProblemRunner problem={problem} mode={mode} last={last} num={i + 1} nextLabel={last ? 'Закончить' : 'Следующая задача'} onNext={onNext} />}
+    </Shell>
+  );
+}
+
+/** Задачи из разных тем подряд: заодно тренируется выбор приёма, а не только сам приём. */
+export function MixTab() {
+  const s = useStore();
+  const [queue, setQueue] = useState<string[] | null>(null);
+  const [i, setI] = useState(0);
+  const start = () => {
+    setQueue(pickWeak(s, poolOf(), Date.now(), Math.random));
+    setI(0);
+  };
+  const id = queue?.[i];
+  if (queue && id) return <ReviewOne key={id} id={id} i={i} queue={queue} mode="practice" onNext={() => setI(i + 1)} />;
+  const ready = pickWeak(s, poolOf(), 0, () => 0).length > 0;
+  const clean = queue?.filter((q) => statusOf(s, q) === 'clean').length;
+  return (
+    <Shell
+      title="Вперемешку"
+      head={
+        <div>
+          <h1 className="h-xl">{queue ? `Чисто ${clean} из ${queue.length}` : 'Вперемешку'}</h1>
+          <p className="lead-line">{queue ? <Ovals items={queue.map((q) => statusOf(s, q))} /> : `${MIX_N} задач из разных тем, без часов`}</p>
+        </div>
+      }
+    >
+      <Modes>
+        <div className="sheet stack stack--lg">
+          {queue && (
+            <section className="stack">
+              <h2 className="h-lg">Какие это были темы</h2>
+              <ul className="review-group">
+                {queue.map((q, j) => {
+                  const t = topicOf(q);
+                  return (
+                    <li key={q} data-block={blockAttr[t.block]}>
+                      <Link className="review" to={`/topic/${t.slug}/practice/${problemsOf(t.slug).findIndex((p) => p.id === q) + 1}`}>
+                        <b>{t.ru}</b><Start slug={t.slug} i={problemsOf(t.slug).findIndex((p) => p.id === q)} /><Oval mark={MARK[statusOf(s, q)]} seed={j} /><span className="review-day">уровень #{problemsOf(t.slug).find((p) => p.id === q)!.level}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+          <section className="stack exam-text">
+            {!queue && <h2 className="h-lg">Тема заранее не известна</h2>}
+            {!queue && <p>В теме ты знаешь, какой приём нужен. На экзамене нет: сначала надо узнать задачу. Здесь подряд идут задачи из тем, которые ты уже начал. Чаще всего попадаются те, где была ошибка.</p>}
+            {ready ? (
+              <div className="row"><button type="button" className="btn" onClick={start}>{queue ? 'Ещё набор' : `Начать, ${MIX_N} задач`}</button></div>
+            ) : (
+              <><p>Пока не начата ни одна тема. Открой любую на карте и реши первую задачу.</p><div className="row"><Link className="btn" to="/map">Выбрать тему</Link></div></>
+            )}
+          </section>
+        </div>
+      </Modes>
     </Shell>
   );
 }
